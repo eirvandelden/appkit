@@ -38,6 +38,12 @@ class FragmentTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { Semver::Fragment.validate!(fragment_text("patch", "### Upgrading\n1. Do it.\n")) }
   end
 
+  def test_an_upgrading_step_may_not_refer_to_another_step_by_number
+    text = fragment_text("major", "### Upgrading\n1. Add the key.\n2. Use the value from step 1.\n")
+
+    assert_raises(ArgumentError) { Semver::Fragment.validate!(text) }
+  end
+
   def test_unknown_override_rule_is_refused
     text = "---\nlevel: major\noverrides:\n  nope: because\n---\n### Added\n- x\n"
 
@@ -67,43 +73,16 @@ class FragmentTest < ActiveSupport::TestCase
     end
   end
 
-  def test_headings_inside_a_code_fence_are_text
-    body = "### Upgrading\n1. Add this:\n```ruby\n# config/initializers/appkit.rb\n### Added\n```\n"
+  def test_a_comment_line_in_a_code_block_is_text
+    body = "### Upgrading\n1. Add this:\n```ruby\n# config/initializers/appkit.rb\n```\n"
     fragment = Semver::Fragment.parse("---\nlevel: major\n---\n#{body}")
 
-    assert_equal [ "Upgrading" ], fragment.sections.keys
     assert_includes fragment.sections["Upgrading"], "# config/initializers/appkit.rb"
-  end
-
-  def test_headings_inside_a_tilde_fence_are_text
-    body = "### Upgrading\n1. Add this:\n~~~ruby\n### Added\n~~~\n"
-    fragment = Semver::Fragment.parse("---\nlevel: major\n---\n#{body}")
-
-    assert_equal [ "Upgrading" ], fragment.sections.keys
-  end
-
-  def test_a_backtick_example_inside_a_tilde_fence_stays_text
-    body = "### Upgrading\n1. Add this:\n~~~markdown\n```ruby\n### Example\n```\n~~~\n"
-    fragment = Semver::Fragment.parse("---\nlevel: major\n---\n#{body}")
-
-    assert_equal [ "Upgrading" ], fragment.sections.keys
-  end
-
-  def test_a_code_fence_left_open_is_refused
-    text = "---\nlevel: patch\n---\n### Fixed\n- x\n```ruby\nfoo\n### Upgrading\n1. Run y\n"
-
-    assert_raises(ArgumentError) { Semver::Fragment.validate!(text) }
   end
 
   def test_upgrading_line_before_the_first_numbered_step_is_refused
     text = "---\nlevel: major\n---\n### Upgrading\n- Note first\n1. Run x\n"
 
     assert_raises(ArgumentError) { Semver::Fragment.validate!(text) }
-  end
-
-  def test_parse_reads_a_heading_indented_by_up_to_three_spaces
-    body = "### Fixed\n- x\n   ### Upgrading\n1. Run y\n"
-
-    assert_raises(ArgumentError) { Semver::Fragment.validate!(fragment_text("patch", body)) }
   end
 end

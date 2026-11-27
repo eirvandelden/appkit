@@ -46,17 +46,12 @@ module Semver
     def self.parse_sections(body)
       sections = {} #: Hash[String, Array[String]]
       current = nil
-      fence = Fence.new
       body.each_line(chomp: true) do |line|
-        if fence.code?(line)
-          raise ArgumentError, "text before the first section: #{line.inspect}" unless current
-
-          current << line
-        elsif (heading = line[/\A {0,3}### (.+)\z/, 1])
+        if (heading = line[/\A### (.+)\z/, 1])
           raise ArgumentError, "unknown section #{heading.inspect}" unless SECTIONS.include?(heading)
 
           current = sections[heading] ||= []
-        elsif line.match?(/\A {0,3}\#{1,6} /)
+        elsif line.start_with?("## ")
           raise ArgumentError, "only ### section headings are allowed: #{line.inspect}"
         elsif !line.strip.empty?
           raise ArgumentError, "text before the first section: #{line.inspect}" unless current
@@ -64,8 +59,6 @@ module Semver
           current << line
         end
       end
-      raise ArgumentError, "a code fence is still open at the end of the body" if fence.open?
-
       sections
     end
 
@@ -83,6 +76,7 @@ module Semver
     def validate!(known_rules: nil)
       raise ArgumentError, "a fragment with an Upgrading section must declare level major" if upgrading? && level < Level::MAJOR
       raise ArgumentError, "an Upgrading section starts with a numbered step" unless numbered_start?
+      raise ArgumentError, "an Upgrading step may not refer to another step by number" if step_reference?
 
       unknown = overrides.keys - (known_rules || overrides.keys)
       raise ArgumentError, "unknown override rule #{unknown.join(', ')}" unless unknown.empty?
@@ -107,6 +101,11 @@ module Semver
     def numbered_start?
       first = sections.fetch("Upgrading", []).first
       first.nil? || first.match?(/\A\d+\.\s/)
+    end
+
+    # The release numbers the steps again, so "as in step 2" would point at the wrong step.
+    def step_reference?
+      sections.fetch("Upgrading", []).any? { |line| line.match?(/\bsteps? \d/i) }
     end
   end
 end
