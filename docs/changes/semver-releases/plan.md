@@ -85,6 +85,7 @@ Appkit has real semver versions. A major version marks a breaking change, a mino
 - The generic files follow the accepted mvpa.css layout: `level`, `version`, `fragment`, `release`, `repository`, `surface_change` (holding `Snapshot` and `Verdict`), `Repository#publish` without arguments because each attempt replans from the tip. appkit keeps its richer `Rule`, `Parsers`, `Finding` and `Findings` in the repo-specific part — Etienne agreed to follow the mvpa.css generic files.
 - A false positive is overridden in the fragment front matter as `overrides: {rule_id: reason}` — git records it and agents can read it.
 
+- Match mvpa.css's simpler release code; no step-reference rewriting — Etienne: "go even smaller, mvpa is working so your solution should not have to be much bigger".
 - Tags carry no `v` prefix: `1.2.3`, and the moving major tag is the bare number, `3`. Apps pin `tag: "1.2.3"` and call `rails-ci.yml@3` — Etienne: a `v` in front of a version is ugly.
 
 ## Open questions
@@ -212,16 +213,6 @@ module Semver
     def major; end
   end
 
-  # Follows fenced code blocks one line at a time: a fence is indented at most three spaces and closes only on the same character, at least as long.
-  class Fence
-    #: () -> void
-    def initialize; end
-    #: (String) -> bool
-    def code?(line); end               # a fence line, or a line inside a fence; call it once per line, in order; every fence-aware reader uses it
-    #: () -> bool
-    def open?; end                     # a fence is still open
-  end
-
   # One PR's changelog entry.
   class Fragment
     #: (String) -> Fragment
@@ -235,7 +226,7 @@ module Semver
     #: () -> Hash[String, String]
     def overrides; end                 # rule id => reason; a blank or non-string reason raises
     #: () -> String?
-    def self.validate!(text); end      # level patch or minor with an Upgrading section raises
+    def self.validate!(text); end      # level patch or minor with an Upgrading section raises; an Upgrading step that names another step by number raises
     #: () -> Hash[String, Array[String]]
     def sections; end                  # "Added" => lines, "Upgrading" => steps
   end
@@ -250,10 +241,8 @@ module Semver
     def head_is?(version); end
     #: (Version) -> Array[String]
     def subjects_since(version); end
-    #: (Version?, without: Array[String]) -> Array[String]
-    def subjects_without(version, without:); end   # first-parent subjects since the version whose commit added none of the paths: a mixed batch lists the merges that carried no fragment
     #: (Array[String]) -> Array[String]
-    def in_merge_order(paths); end     # orders fragment paths by the latest first-parent commit of main that added each, so a reused filename counts from its current addition; fragments one merge added tie and sort by path
+    def in_added_order(paths); end     # orders fragment paths by the commit time of the commit that added each, then by path, as mvpa.css does
     #: (Array[Version]) -> void
     def reconcile(versions); end       # ensure every merged tag has a GitHub Release and the newest of each major has its <major> tag
     #: (Version, paths: Array[String]) -> void
@@ -395,7 +384,7 @@ Rule levels:
 ### Complexity
 
 - A PR check starts a constant number of git processes plus two `git show` per changed surface file: O(C) in the changed surface files. Unchanged files are never read.
-- A release run is O(T + F + C): one tag listing, F fragment reads, one log of C commits (a second first-parent log when fragments exist), one commit, one atomic push, one `<major>` push and one `gh release list` call, then one `gh release view` per tag the list lacks and one `gh release create` per tag that has no Release (normally zero or one). A rejected push repeats the run up to three times.
+- A release run is O(T + F + C): one tag listing, F fragment reads, one log of C commits (only when no fragment is pending), one `git log` per fragment for its adding commit, one commit, one atomic push, one `<major>` push and one `gh release list` call, then one `gh release view` per tag the list lacks and one `gh release create` per tag that has no Release (normally zero or one). A rejected push repeats the run up to three times.
 - The retro runs the check cost once per first-parent merge (24 merges).
 - No database queries.
 
@@ -411,7 +400,7 @@ Rule levels:
 - A merge with no fragment releases a patch; the changelog line comes from the commit subjects since the last release. One run releases every merge since the last release, at the highest level among their fragments.
 - The PR check reads only the fragments the PR adds (`git diff --diff-filter=A` against the fork point). A pending fragment already on `main` never authorizes a PR. With several added fragments the highest level counts and the overrides merge.
 - A fragment with an `### Upgrading` section must declare `major`; an override names a known rule id with a non-empty string reason. `Fragment.validate!` and `bin/surface` enforce both.
-- Upgrading steps from several fragments in one release follow the order the fragments were added, in one continuous numbered list.
+- Upgrading steps from several fragments in one release follow the commit time of the commit that added each fragment (then its path), in one continuous numbered list. A step never refers to another step by number, because the numbers change: `Fragment.validate!` refuses it.
 - `Findings#floor` is never below patch. A removed or changed `rbs` fact has a major floor. An unparsable routes line fails closed as major.
 - The PR check and the retro give the same floor for the same diff, because both call `SurfaceChange#findings`.
 - An override silences one rule id and needs a non-empty reason; the check prints it.
@@ -513,7 +502,8 @@ Rule levels:
 - Invariant: `stage` supplies the version that argument-free `publish` uses, and `refresh` clears it → `test/semver/repository_test.rb` `test_publish_uses_the_staged_version`, `test_refresh_clears_staged_state`
 - Invariant: the check reads only fragments the PR adds → `test/semver/check_test.rb` `test_pending_fragment_on_base_does_not_authorize_a_patch_pr`
 - Invariant: a fragment with Upgrading must be major; an override needs a known rule id and a string reason → `test/semver/fragment_test.rb` `test_patch_with_upgrading_is_refused`, `test_unknown_override_rule_is_refused`
-- Invariant: Upgrading steps from several fragments follow the order added → `test/semver/release_test.rb` `test_upgrading_steps_follow_fragment_add_order`
+- Invariant: Upgrading steps from several fragments follow the order added → `test/semver/release_test.rb` `test_upgrading_steps_follow_fragment_add_order`, `test/semver/repository_test.rb` `test_in_added_order_sorts_by_the_commit_that_added_each_path_then_by_path`
+- Invariant: an Upgrading step never refers to another step by number → `test/semver/fragment_test.rb` `test_an_upgrading_step_may_not_refer_to_another_step_by_number`
 - Invariant: the gem signature matches the plain version constant → check: `bundle exec rake rbs:check`
 - The generated CI caller calls the major tag → `test/generators/appkit/install_generator_test.rb` `test_ci_caller_uses_major_tag`
 - The workflows keep their shape → `test/semver/workflows_test.rb` `test_release_workflow_uses_concurrency_group_without_cancel`, `test_check_workflow_runs_on_pull_request`

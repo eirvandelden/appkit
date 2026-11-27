@@ -73,7 +73,7 @@ A change requires apps to act, and so is `level: major` with an `### Upgrading` 
 - A new co-gem line in the app's `Gemfile`, such as `mvpa-css`.
 - A new requirement for apps that override an engine layout or view.
 
-A change that does not require apps to act has no `### Upgrading` section. Examples are internal method changes, test-only changes, changes to the engine's own `.github/workflows/ci.yml` and lint fixes. Write one instruction per step, with an exact command where one exists, in the order an app runs them. Only write a step that you ran or read in the code. An app that moves from one version to another reads the `CHANGELOG.md` sections between them.
+A change that does not require apps to act has no `### Upgrading` section. Examples are internal method changes, test-only changes, changes to the engine's own `.github/workflows/ci.yml` and lint fixes. Write one instruction per step, with an exact command where one exists, in the order an app runs them. A step never refers to another step by number ("as in step 2"): the release numbers the steps again, so each step stands alone. Only write a step that you ran or read in the code. An app that moves from one version to another reads the `CHANGELOG.md` sections between them.
 
 Example fragment, an illustration built on the real `create_appkit_push_subscriptions` migration template:
 
