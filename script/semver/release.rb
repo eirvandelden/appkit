@@ -64,7 +64,7 @@ module Semver
     private
 
     def ordered(fragments)
-      order = @repository.in_merge_order(fragments.map(&:path))
+      order = @repository.in_added_order(fragments.map(&:path))
       fragments.sort_by { |fragment| order.index(fragment.path) }
     end
 
@@ -73,65 +73,30 @@ module Semver
     end
 
     def render_body
-      Fragment::SECTIONS.filter_map { |name| section(name) }.join("\n\n")
+      sections = Fragment::SECTIONS.filter_map { |name| section(name) }
+      sections.empty? ? "### Changed\n#{subject_lines}" : sections.join("\n\n")
     end
 
     def section(name)
-      lines = name == "Upgrading" ? upgrading_lines : @fragments.flat_map { |fragment|
- fragment.sections.fetch(name, []) }
-      lines += subject_lines if name == "Changed"
-      return if lines.empty?
-
-      "### #{name}\n#{lines.join("\n")}"
+      lines = name == "Upgrading" ? upgrading_lines : plain_lines(name)
+      "### #{name}\n#{lines.join("\n")}" if lines.any?
     end
 
-    # One continuous list across fragments, in the order they were added. A step reference in a
-    # fragment follows its step to the new number.
+    # One numbered list across the fragments, in the order they were added.
     def upgrading_lines
-      offset = 0
-      @fragments.flat_map do |fragment|
-        steps = steps_of(fragment.sections.fetch("Upgrading", []))
-        numbers = steps.each_with_index.to_h { |step, index| [ step.first[/\A\d+/], (offset + index + 1).to_s ] }
-        offset += steps.size
-        renumber(steps, numbers, offset - steps.size)
-      end
-    end
-
-    def steps_of(lines)
-      fence = Fence.new
-      lines.slice_before { |line| !fence.code?(line) && line.match?(/\A\d+\.\s/) }.to_a
-    end
-
-    def renumber(steps, numbers, offset)
+      steps = @fragments.flat_map { |fragment| fragment.sections.fetch("Upgrading", []).slice_before(/\A\d+\.\s/).to_a }
       steps.each_with_index.flat_map do |step, index|
-        fence = Fence.new
-        text = step.map { |line| fence.code?(line) ? line : remap_prose(line, numbers) }
-        [ "#{offset + index + 1}. #{text.first.sub(/\A\d+\.\s*/, '')}", *text.drop(1) ]
+        [ "#{index + 1}. #{step.first.sub(/\A\d+\.\s*/, '')}", *step.drop(1) ]
       end
     end
 
-    # Prose only: a code span stays as written, like a fenced block.
-    def remap_prose(line, numbers)
-      line.split(/(`[^`]*`)/).map { |part| part.start_with?("`") ? part : remap_references(part, numbers) }.join
+    def plain_lines(name)
+      @fragments.flat_map { |fragment| fragment.sections.fetch(name, []) }
     end
 
-    # Every number in `step 1`, `steps 1 and 2`, `steps 1, 2 and 3` or `steps 1-3` follows its step.
-    # A reference qualified by a version, `step 1 of 3.0.0`, points at a published release: it stays.
-    def remap_references(line, numbers)
-      line.gsub(/\b(steps? )(\d++(?:(?:,| and|-|–) ?\d++)*+)(?! of \d+\.\d+)/i) do
-        "#{Regexp.last_match(1)}#{Regexp.last_match(2).gsub(/\d+/) { |old| numbers.fetch(old, old) }}"
-      end
-    end
-
-    # Merges that carry no fragment, so a mixed batch loses none of them. With no fragment at all,
-    # that is every commit since the last release.
+    # A release with no fragment lists every commit since the last release.
     def subject_lines
-      subjects = if @fragments.empty?
-        @repository.subjects_since(@last)
-      else
-        @repository.subjects_without(@last, without: @fragments.map(&:path))
-      end
-      subjects.map { |subject| "- #{subject}" }
+      @repository.subjects_since(@last).map { |subject| "- #{subject}" }.join("\n")
     end
 
     # Replans from the tip of main. Returns true when nothing is left to do.

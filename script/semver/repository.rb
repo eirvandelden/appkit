@@ -37,28 +37,10 @@ module Semver
       git("log", "--format=%s", *range).split("\n")
     end
 
-    # The subjects since the version of the first-parent commits that added none of the given paths,
-    # so a merge that carried a fragment is not listed a second time.
-    #: (Version?, without: Array[String]) -> Array[String]
-    def subjects_without(version, without:)
-      range = version ? [ "refs/tags/#{version.tag}..HEAD" ] : []
-      out = git("-c", "core.quotepath=false", "log", "--first-parent", "-m", "--name-status", "--format=%x1e%s", *range)
-      records = out.split("\x1e").drop(1).map { |record| record.lines.map(&:chomp).reject(&:empty?) }
-      records.reject { |_subject, *changes| (added_paths(changes) & without).any? }.map(&:first)
-    end
-
-    # The paths in the order the first-parent history of main introduced them, so the order of the merges
-    # decides, not the date of the branch commit that wrote the file. A filename a release consumed and a
-    # later branch reused counts from its latest addition. Fragments one merge added tie, and the path breaks the tie.
+    # The paths in the order their adding commits were made, then by path: the order of the upgrade steps.
     #: (Array[String]) -> Array[String]
-    def in_merge_order(paths)
-      out = git("-c", "core.quotepath=false", "log", "--first-parent", "-m", "--reverse", "--name-status",
-                "--format=%x1e")
-      introduced = {} #: Hash[String, Integer]
-      out.split("\x1e").drop(1).each_with_index do |record, index|
-        added_paths(record.lines.map(&:chomp).reject(&:empty?)).each { |path| introduced[path] = index }
-      end
-      paths.sort_by { |path| [ introduced.fetch(path, introduced.size), path ] }
+    def in_added_order(paths)
+      paths.sort_by { |path| [ git("log", "--diff-filter=A", "--format=%ct", "--", path).lines.first.to_i, path ] }
     end
 
     #: (Array[Version]) -> void
@@ -110,11 +92,6 @@ module Semver
       @runner.call("git", *args)
     end
 
-    # The paths of the `A\t<path>` lines of a `--name-status` listing.
-    def added_paths(changes)
-      changes.filter_map { |change| change.delete_prefix("A\t") if change.start_with?("A\t") }
-    end
-
     def create_release(version, notes = changelog_notes(version))
       @runner.call("gh", "release", "create", version.tag, "--title", version.tag, "--notes", notes, "--verify-tag")
     end
@@ -122,16 +99,8 @@ module Semver
     def changelog_notes(version)
       return "Release #{version}" unless File.exist?("CHANGELOG.md")
 
-      section = changelog_section(version).join.strip
+      section = File.read("CHANGELOG.md")[/^## #{Regexp.escape(version.to_s)} - .*?\n(.*?)(?=^## |\z)/m, 1].to_s.strip
       section.empty? ? "Release #{version}" : section
-    end
-
-    # The lines under `## <version>`, up to the next `## ` heading. Neither heading counts inside a code fence.
-    def changelog_section(version)
-      fence = Fence.new
-      heading = /\A## #{Regexp.escape(version.to_s)}\b/
-      lines = File.readlines("CHANGELOG.md").drop_while { |line| fence.code?(line) || !line.match?(heading) }
-      lines.drop(1).take_while { |line| fence.code?(line) || !line.start_with?("## ") }
     end
 
     def move_major_tag(newest)

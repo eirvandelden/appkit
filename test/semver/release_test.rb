@@ -90,52 +90,6 @@ class ReleaseTest < ActiveSupport::TestCase
     assert_includes @fixture.read("CHANGELOG.md"), "### Upgrading\n1. Run zeta.\n2. Run alpha."
   end
 
-  def test_step_references_follow_the_renumbering
-    merge_fragment("first", "major", "### Upgrading\n1. Run first.\n")
-    merge_fragment("second", "major", "### Upgrading\n1. Add the key.\n2. Use the value from step 1.\n")
-    cut
-
-    assert_includes @fixture.read("CHANGELOG.md"), "2. Add the key.\n3. Use the value from step 2."
-  end
-
-  def test_every_number_in_a_plural_step_reference_follows_the_renumbering
-    merge_fragment("first", "major", "### Upgrading\n1. Run first.\n")
-    merge_fragment("second", "major",
-                   "### Upgrading\n1. A.\n2. B.\n3. C.\n4. Compare steps 1 and 2, steps 1, 2 and 3, steps 1-3.\n")
-    cut
-
-    assert_includes @fixture.read("CHANGELOG.md"), "5. Compare steps 2 and 3, steps 2, 3 and 4, steps 2-4."
-  end
-
-  def test_a_version_qualified_step_reference_is_left_alone
-    merge_fragment("first", "major", "### Upgrading\n1. Run first.\n")
-    merge_fragment("second", "major",
-                   "### Upgrading\n1. Run second.\n2. Redo step 1 of 3.0.0, and steps 1 and 2 of 2.1.0, then step 1.\n")
-    cut
-
-    assert_includes @fixture.read("CHANGELOG.md"), "3. Redo step 1 of 3.0.0, and steps 1 and 2 of 2.1.0, then step 2."
-  end
-
-  def test_step_text_inside_a_code_fence_or_code_span_is_not_remapped
-    merge_fragment("first", "major", "### Upgrading\n1. Run first.\n")
-    merge_fragment("second", "major",
-                   "### Upgrading\n1. Run second, see step 1 and `step 1`.\n```ruby\nrule = /step 1/\n```\n")
-    cut
-
-    changelog = @fixture.read("CHANGELOG.md")
-
-    assert_includes changelog, "2. Run second, see step 2 and `step 1`."
-    assert_includes changelog, "rule = /step 1/"
-  end
-
-  def test_numbered_lines_inside_a_backtick_example_in_a_tilde_fence_are_not_steps
-    merge_fragment("nested", "major",
-                   "### Upgrading\n1. Run it:\n~~~markdown\n```ruby\n7. not a step\n```\n~~~\n")
-    cut
-
-    assert_includes @fixture.read("CHANGELOG.md"), "1. Run it:\n~~~markdown\n```ruby\n7. not a step\n```\n~~~"
-  end
-
   def test_not_due_when_head_is_the_last_release
     assert_not_predicate release, :due?
   end
@@ -156,24 +110,6 @@ class ReleaseTest < ActiveSupport::TestCase
 
     assert_includes @fixture.read("CHANGELOG.md"),
                     "1. Add this:\n   ```ruby\n   config.x = 1\n   ```\n2. Restart."
-  end
-
-  def test_numbered_lines_inside_an_unindented_fence_are_not_steps
-    merge_fragment("fenced", "major",
-"### Upgrading\n1. Add this list:\n```markdown\n1. First item\n2. Second item\n```\n2. Restart.\n")
-    cut
-
-    assert_includes @fixture.read("CHANGELOG.md"),
-                    "1. Add this list:\n```markdown\n1. First item\n2. Second item\n```\n2. Restart."
-  end
-
-  def test_numbered_lines_inside_a_tilde_fence_are_not_steps
-    merge_fragment("tilde", "major",
-"### Upgrading\n1. Add this list:\n~~~markdown\n1. First item\n2. Second item\n~~~\n2. Restart.\n")
-    cut
-
-    assert_includes @fixture.read("CHANGELOG.md"),
-                    "1. Add this list:\n~~~markdown\n1. First item\n2. Second item\n~~~\n2. Restart."
   end
 
   def test_release_refuses_when_no_version_tag_exists

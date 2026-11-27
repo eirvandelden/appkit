@@ -34,76 +34,24 @@ class RepositoryTest < ActiveSupport::TestCase
     assert_equal [ "More" ], @repository.subjects_since(Semver::Version.parse("1.0.0"))
   end
 
-  def test_subjects_without_skips_the_merge_that_added_a_given_path
-    @fixture.write("a.md", "x\n")
-    @fixture.commit("Plain change")
-    @fixture.branch("feature")
-    @fixture.write("changelog.d/feature.md", "x\n")
-    @fixture.commit("Add feature")
-    @fixture.checkout("main")
-    @fixture.merge("feature", "Merge feature")
-
-    subjects = @repository.subjects_without(Semver::Version.parse("1.0.0"), without: [ "changelog.d/feature.md" ])
-
-    assert_equal [ "Plain change" ], subjects
-  end
-
-  def test_in_merge_order_follows_the_merge_into_main_not_the_branch_commit
-    @fixture.branch("early")
-    @fixture.write("changelog.d/early.md", "x\n")
-    commit_on("2020-01-01T00:00:00Z", "Add early")
-    @fixture.checkout("main")
-    @fixture.branch("later")
-    @fixture.write("changelog.d/later.md", "x\n")
-    commit_on("2020-01-02T00:00:00Z", "Add later")
-    @fixture.checkout("main")
-    @fixture.merge("later")
-    @fixture.merge("early")
-
-    ordered = @repository.in_merge_order([ "changelog.d/early.md", "changelog.d/later.md" ])
-
-    assert_equal [ "changelog.d/later.md", "changelog.d/early.md" ], ordered
-  end
-
-  def test_in_merge_order_uses_the_current_addition_of_a_reused_fragment_name
-    @fixture.write("changelog.d/repeat.md", "old\n")
-    @fixture.commit("Add repeat")
-    @fixture.remove("changelog.d/repeat.md")
-    @fixture.commit("Release consumes repeat")
-    @fixture.write("changelog.d/first.md", "x\n")
-    @fixture.commit("Add first")
-    @fixture.write("changelog.d/repeat.md", "new\n")
-    @fixture.commit("Add repeat again")
-
-    ordered = @repository.in_merge_order([ "changelog.d/repeat.md", "changelog.d/first.md" ])
-
-    assert_equal [ "changelog.d/first.md", "changelog.d/repeat.md" ], ordered
-  end
-
-  def test_in_merge_order_breaks_a_tie_between_fragments_of_one_merge_by_path
+  def test_in_added_order_sorts_by_the_commit_that_added_each_path_then_by_path
     @fixture.write("changelog.d/b.md", "x\n")
+    commit_on("2020-01-02T00:00:00Z", "Add b")
+    @fixture.write("changelog.d/c.md", "x\n")
     @fixture.write("changelog.d/a.md", "x\n")
-    @fixture.commit("Add both")
+    commit_on("2020-01-03T00:00:00Z", "Add a and c")
 
-    ordered = @repository.in_merge_order([ "changelog.d/b.md", "changelog.d/a.md" ])
+    ordered = @repository.in_added_order([ "changelog.d/c.md", "changelog.d/a.md", "changelog.d/b.md" ])
 
-    assert_equal [ "changelog.d/a.md", "changelog.d/b.md" ], ordered
+    assert_equal [ "changelog.d/b.md", "changelog.d/a.md", "changelog.d/c.md" ], ordered
   end
 
-  def test_subjects_without_keeps_a_commit_that_only_modifies_a_file
-    @fixture.write("a.md", "x\n")
-    @fixture.commit("Add a")
-    @fixture.write("a.md", "y\n")
-    @fixture.commit("Fix a")
-    @fixture.branch("feature")
-    @fixture.write("changelog.d/feature.md", "x\n")
-    @fixture.commit("Add feature")
-    @fixture.checkout("main")
-    @fixture.merge("feature", "Merge feature")
+  def test_reconcile_creates_a_release_from_its_changelog_section
+    @fixture.write("CHANGELOG.md",
+                   "# Changelog\n\n## 1.0.0 - 2026-01-01\n\n### Added\n- Real.\n\n## 0.9.0 - 2025-01-01\n\n- Older.\n")
+    Dir.chdir(@fixture.dir) { @repository.reconcile(@repository.merged_versions) }
 
-    subjects = @repository.subjects_without(Semver::Version.parse("1.0.0"), without: [ "changelog.d/feature.md" ])
-
-    assert_equal [ "Fix a", "Add a" ], subjects
+    assert_equal "### Added\n- Real.", @runner.releases["1.0.0"]
   end
 
   def test_publish_uses_the_staged_version
@@ -150,41 +98,6 @@ class RepositoryTest < ActiveSupport::TestCase
     @repository.reconcile(@repository.merged_versions)
 
     assert_equal 1, @runner.calls.count { |call| call[1..2] == %w[release create] }
-  end
-
-  def test_reconcile_keeps_upgrade_steps_after_a_fenced_heading_in_the_notes
-    notes = "### Upgrading\n1. Add:\n```markdown\n## Example\n```\n2. Run it.\n"
-    older = "## 0.9.0 - 2025-01-01\n\n- Older.\n"
-    @fixture.write("CHANGELOG.md", "# Changelog\n\n## 1.0.0 - 2026-01-01\n\n#{notes}\n#{older}")
-    Dir.chdir(@fixture.dir) { @repository.reconcile(@repository.merged_versions) }
-
-    assert_equal notes.strip, @runner.releases["1.0.0"]
-  end
-
-  def test_reconcile_keeps_upgrade_steps_after_a_tilde_fenced_heading_in_the_notes
-    notes = "### Upgrading\n1. Add:\n~~~markdown\n## Example\n~~~\n2. Run it.\n"
-    older = "## 0.9.0 - 2025-01-01\n\n- Older.\n"
-    @fixture.write("CHANGELOG.md", "# Changelog\n\n## 1.0.0 - 2026-01-01\n\n#{notes}\n#{older}")
-    Dir.chdir(@fixture.dir) { @repository.reconcile(@repository.merged_versions) }
-
-    assert_equal notes.strip, @runner.releases["1.0.0"]
-  end
-
-  def test_reconcile_keeps_a_backtick_example_inside_a_tilde_fence_in_the_notes
-    notes = "### Upgrading\n1. Add:\n~~~markdown\n```ruby\n## Example\n```\n~~~\n2. Run it.\n"
-    @fixture.write("CHANGELOG.md",
-"# Changelog\n\n## 1.0.0 - 2026-01-01\n\n#{notes}\n## 0.9.0 - 2025-01-01\n\n- Older.\n")
-    Dir.chdir(@fixture.dir) { @repository.reconcile(@repository.merged_versions) }
-
-    assert_equal notes.strip, @runner.releases["1.0.0"]
-  end
-
-  def test_reconcile_finds_the_heading_outside_a_fenced_example_in_newer_notes
-    newer = "## 2.0.0 - 2026-02-01\n\n### Upgrading\n1. Add:\n```markdown\n## 1.0.0 - example\nfake\n```\n\n"
-    @fixture.write("CHANGELOG.md", "# Changelog\n\n#{newer}## 1.0.0 - 2026-01-01\n\n- Real.\n")
-    Dir.chdir(@fixture.dir) { @repository.reconcile(@repository.merged_versions) }
-
-    assert_equal "- Real.", @runner.releases["1.0.0"]
   end
 
   def test_reconcile_creates_only_the_missing_releases
