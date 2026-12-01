@@ -27,6 +27,19 @@ class ParsersTest < ActiveSupport::TestCase
     assert_not_includes default, "resources :things#destroy"
   end
 
+  def test_a_parenthesised_except_list_removes_its_actions
+    keys = P.routes("resource :session, except: %i(destroy)\n").keys
+
+    assert_not_includes keys, "resource :session#destroy"
+    assert_includes keys, "resource :session#create"
+  end
+
+  def test_an_except_list_this_parser_cannot_read_keeps_the_unparsed_marker
+    keys = P.routes("resource :session, except: HIDDEN\n").keys
+
+    assert_includes keys, "resource :session#unparsed:except HIDDEN"
+  end
+
   def test_string_and_quoted_action_lists_are_parsed
     words = P.routes("resource :session, only: %w[new create destroy]\n").keys
     quoted = P.routes("resource :session, only: [\"new\", \"destroy\"]\n").keys

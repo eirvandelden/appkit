@@ -53,4 +53,16 @@ after: "pin \"a\", to: \"b\"\n")
 
     assert_includes levels, "major"
   end
+
+  def test_an_except_option_on_a_resource_is_major
+    routes = Semver::Rules::ALL.find { |candidate| candidate.id == "routes" }
+    before = "Rails.application.routes.draw do\n  resource :session\nend\n"
+
+    [ "%i(destroy)", "HIDDEN" ].each do |option|
+      after = "Rails.application.routes.draw do\n  resource :session, except: #{option}\nend\n"
+      levels = routes.findings(path: "config/routes.rb", before: before, after: after).map { |f| f.level.to_s }
+
+      assert_includes levels, "major", option
+    end
+  end
 end

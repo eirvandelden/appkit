@@ -42,7 +42,8 @@ module Semver
       kind = key[/\Aresources?\b/] or return []
       return route_action_list("only", detail) if detail.match?(/\bonly:/)
 
-      RESOURCE_ACTIONS.fetch(kind) - route_action_list("except", detail)
+      except = route_action_list("except", detail)
+      RESOURCE_ACTIONS.fetch(kind) - except + except.grep(/\Aunparsed:/)
     end
 
     # The actions of one option. A list this parser cannot read becomes an unparsed action, never an empty list.
@@ -50,7 +51,7 @@ module Semver
     def self.route_action_list(option, detail)
       return [] unless detail.match?(/\b#{option}:/)
 
-      list = detail[/\b#{option}:\s*(%[iw]\[[^\]]*\]|\[[^\]]*\]|:\w+)/, 1]
+      list = detail[/\b#{option}:\s*(%[iw](?:\[[^\]]*\]|\([^)]*\))|\[[^\]]*\]|:\w+)/, 1]
       return [ "unparsed:#{option} #{detail[/\b#{option}:\s*([^,]+)/, 1].to_s.strip}" ] unless list
 
       list.delete_prefix("%i").delete_prefix("%w").scan(/\w+/)
