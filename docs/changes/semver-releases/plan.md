@@ -449,7 +449,7 @@ Rule levels:
 - `AGENTS.md` (`CLAUDE.md` is a symlink to it, so only the target is edited), `README.md` — agent rules, how apps pin a tag, the changed "Development" paragraph.
 - `sig/appkit/version.rbs` — regenerated with `bundle exec rake rbs:generate`, because `BASE_VERSION` goes away.
 - `script/semver/rules.rb`, `script/semver/stamp.rb` — the repo-specific settings files; `rule`, `parsers`, `finding` and `findings` are repo-specific as well.
-- `docs/changes/semver-releases/retro.rb`, `retro-table.md` — one-off, removed by `deliver`.
+- `docs/changes/semver-releases/retro.rb`, `retro-table.md`, `retro-corrections.md` — one-off, removed by `deliver`. The corrections file holds reviewed rewrites of generated notes, so no step reference stays.
 
 ## Order of work
 

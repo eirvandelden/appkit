@@ -12,6 +12,7 @@ require_relative "../../../script/semver"
 
 module Retro
   TABLE = File.expand_path("retro-table.md", __dir__)
+  CORRECTIONS = File.expand_path("retro-corrections.md", __dir__)
   REF = "origin/main"
   #: (*untyped, **untyped) -> untyped
   def self.run(*command, allow_failure: false)
@@ -122,9 +123,22 @@ module Retro
     versions = versions(levels)
     sections = changelog_sections(baseline, merges)
     base = { sha: baseline, date: git("show", "-s", "--format=%cs", baseline).strip, title: "Baseline" }
-    [ base, *merges ].each_with_index.map do |entry, index|
+    entries = [ base, *merges ].each_with_index.map do |entry, index|
       { sha: entry[:sha], version: versions[index], title: entry[:title],
         notes: section_text(versions[index], entry[:date], sections[index], entry[:title]) }
+    end
+    corrected(entries, File.exist?(CORRECTIONS) ? File.read(CORRECTIONS) : "")
+  end
+
+  # Reviewed rewrites of the generated notes, one `old text => new text` per line of retro-corrections.md.
+  # A correction that matches nothing is a typo: it raises.
+  #: (*untyped, **untyped) -> untyped
+  def self.corrected(entries, text)
+    text.lines.map(&:chomp).select { |line| line.include?(" => ") }.reduce(entries) do |all, line|
+      old, new = line.split(" => ", 2)
+      raise "correction matches nothing: #{old}" unless all.any? { |entry| entry[:notes].include?(old) }
+
+      all.map { |entry| entry.merge(notes: entry[:notes].gsub(old, new)) }
     end
   end
 
@@ -163,18 +177,17 @@ module Retro
     puts unresolved
     return puts("dry run: pass --execute to tag, release and rewrite CHANGELOG.md") unless execute
 
-    abort "fix the step references listed above first" if unresolved.any?
-
+    abort "add a correction for each step reference listed above (retro-corrections.md)" if unresolved.any?
 
     publish(entries)
     rewrite_changelog(entries)
   end
 
-  # The lines that name a step: the split numbers the steps again, so each one needs a hand fix.
+  # The lines that name a step: the split numbers the steps again, so each one needs a reviewed correction.
   #: (*untyped, **untyped) -> untyped
   def self.unresolved_references(entries)
     entries.flat_map do |entry|
-      entry[:notes].scan(/^.*\bsteps? \d.*$/).map { |line| "fix by hand in #{entry[:version]}: #{line}" }
+      entry[:notes].scan(/^.*\bsteps? \d.*$/).map { |line| "correct in #{entry[:version]}: #{line}" }
     end
   end
 

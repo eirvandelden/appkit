@@ -36,7 +36,7 @@ class RetroTest < ActiveSupport::TestCase
     notes = "### Upgrading\n1. Run it.\n2. Then repeat step 1.\n"
     entries = [ { version: Semver::Version.parse("6.0.0"), notes: notes } ]
 
-    assert_equal [ "fix by hand in 6.0.0: 2. Then repeat step 1." ], Retro.unresolved_references(entries)
+    assert_equal [ "correct in 6.0.0: 2. Then repeat step 1." ], Retro.unresolved_references(entries)
   end
 
   #: () -> void
@@ -44,5 +44,30 @@ class RetroTest < ActiveSupport::TestCase
     entries = [ { version: Semver::Version.parse("6.0.0"), notes: "### Upgrading\n1. Run it.\n" } ]
 
     assert_empty Retro.unresolved_references(entries)
+  end
+
+  #: () -> void
+  def test_corrected_rewrites_the_notes_with_the_reviewed_corrections
+    notes = "### Upgrading\n1. Run it.\n2. Then repeat it, as in step 1.\n"
+    entries = [ { version: Semver::Version.parse("6.0.0"), notes: notes } ]
+
+    corrected = Retro.corrected(entries, "as in step 1. => as in the first step.\n")
+
+    assert_equal "### Upgrading\n1. Run it.\n2. Then repeat it, as in the first step.\n", corrected.first[:notes]
+    assert_empty Retro.unresolved_references(corrected)
+  end
+
+  #: () -> void
+  def test_corrected_raises_when_a_correction_matches_nothing
+    entries = [ { version: Semver::Version.parse("6.0.0"), notes: "### Upgrading\n1. Run it.\n" } ]
+
+    assert_raises(RuntimeError) { Retro.corrected(entries, "as in step 9. => as in the ninth step.\n") }
+  end
+
+  #: () -> void
+  def test_corrected_ignores_lines_that_are_not_corrections
+    entries = [ { version: Semver::Version.parse("6.0.0"), notes: "1. Run it.\n" } ]
+
+    assert_equal entries, Retro.corrected(entries, "# Corrections\n\nSome prose.\n")
   end
 end
