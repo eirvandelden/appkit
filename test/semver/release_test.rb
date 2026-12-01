@@ -28,6 +28,14 @@ class ReleaseTest < ActiveSupport::TestCase
     @fixture.push
   end
 
+  # The fragment's commit gets a fixed date, so the order of two fragments never depends on the clock.
+  def merge_fragment_on(date, name, level, body)
+    ENV["GIT_COMMITTER_DATE"] = date
+    merge_fragment(name, level, body)
+  ensure
+    ENV.delete("GIT_COMMITTER_DATE")
+  end
+
   def release
     Dir.chdir(@fixture.dir) { Semver::Release.pending(repository: repository, today: Date.new(2026, 3, 1)) }
   end
@@ -83,8 +91,8 @@ class ReleaseTest < ActiveSupport::TestCase
   end
 
   def test_upgrading_steps_follow_fragment_add_order
-    merge_fragment("zeta", "major", "### Upgrading\n1. Run zeta.\n")
-    merge_fragment("alpha", "major", "### Upgrading\n1. Run alpha.\n")
+    merge_fragment_on("2026-01-01T00:00:00Z", "zeta", "major", "### Upgrading\n1. Run zeta.\n")
+    merge_fragment_on("2026-01-02T00:00:00Z", "alpha", "major", "### Upgrading\n1. Run alpha.\n")
     cut
 
     assert_includes @fixture.read("CHANGELOG.md"), "### Upgrading\n1. Run zeta.\n2. Run alpha."
