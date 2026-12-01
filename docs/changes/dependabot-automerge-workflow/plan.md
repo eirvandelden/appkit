@@ -119,7 +119,7 @@ GitHub Actions, `dependabot/fetch-metadata` (pinned by SHA), the `gh` CLI, `inst
 1. Write the generator test for the caller file, run it, watch it fail.
 2. Add the template and the generator step; regenerate `sig/`.
 3. Add the reusable workflow and its test.
-4. README and CHANGELOG.
+4. README and the `changelog.d` fragment.
 5. Lint, types, tests, scans. Run `script/semver/bin/surface --base origin/semver-releases --head HEAD` to confirm `minor` passes.
 6. After merge and approval: four app changes.
 
