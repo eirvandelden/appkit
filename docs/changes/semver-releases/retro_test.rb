@@ -30,4 +30,19 @@ class RetroTest < ActiveSupport::TestCase
     assert_equal [ "1. Add the menu.", "2. Render it." ], sections[1]["Upgrading"]
     assert_equal [ "2. Render the new menu." ], sections[2]["Upgrading"]
   end
+
+  #: () -> void
+  def test_unresolved_references_lists_the_lines_that_name_a_step
+    notes = "### Upgrading\n1. Run it.\n2. Then repeat step 1.\n"
+    entries = [ { version: Semver::Version.parse("6.0.0"), notes: notes } ]
+
+    assert_equal [ "fix by hand in 6.0.0: 2. Then repeat step 1." ], Retro.unresolved_references(entries)
+  end
+
+  #: () -> void
+  def test_unresolved_references_is_empty_without_a_reference
+    entries = [ { version: Semver::Version.parse("6.0.0"), notes: "### Upgrading\n1. Run it.\n" } ]
+
+    assert_empty Retro.unresolved_references(entries)
+  end
 end

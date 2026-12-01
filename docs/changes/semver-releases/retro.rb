@@ -159,12 +159,23 @@ module Retro
 1] == git("rev-parse", REF).strip
     entries = plan(text)
     entries.each { |entry| puts "#{entry[:version]}  #{entry[:sha][0, 7]}  #{entry[:title]}" }
-    entries.each { |entry| entry[:notes].scan(/^.*\bsteps? \d.*$/) { |line|
- puts "fix by hand in #{entry[:version]}: #{line}" } }
+    unresolved = unresolved_references(entries)
+    puts unresolved
     return puts("dry run: pass --execute to tag, release and rewrite CHANGELOG.md") unless execute
+
+    abort "fix the step references listed above first" if unresolved.any?
+
 
     publish(entries)
     rewrite_changelog(entries)
+  end
+
+  # The lines that name a step: the split numbers the steps again, so each one needs a hand fix.
+  #: (*untyped, **untyped) -> untyped
+  def self.unresolved_references(entries)
+    entries.flat_map do |entry|
+      entry[:notes].scan(/^.*\bsteps? \d.*$/).map { |line| "fix by hand in #{entry[:version]}: #{line}" }
+    end
   end
 
   # Resumable: a tag or a Release that exists is kept, so a retry after a partial failure finishes the work.
