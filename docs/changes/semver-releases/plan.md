@@ -229,6 +229,10 @@ module Semver
     def self.validate!(text); end      # level patch or minor with an Upgrading section raises; an Upgrading step that names another step by number raises
     #: () -> Hash[String, Array[String]]
     def sections; end                  # "Added" => lines, "Upgrading" => steps
+    #: () -> String?
+    def path; end                      # the file the fragment was read from
+    #: (?known_rules: Array[String]?) -> void
+    def validate!(known_rules: nil); end # the instance check behind Fragment.validate!; raises ArgumentError
   end
 
   # The git and gh edge. Every external effect passes through here.
@@ -257,6 +261,7 @@ module Semver
 
   # The next release, cut from the pending fragments.
   class Release
+    class NoBaseline < StandardError; end # raised when no X.Y.Z tag is merged yet: run the retro first
     #: (repository: Repository, ?dir: String, ?today: Date) -> Release
     def self.pending(repository:, dir: "changelog.d", today: Date.today); end
     #: () -> Version
