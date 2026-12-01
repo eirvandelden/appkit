@@ -46,6 +46,14 @@ class RemoteTest < ActiveSupport::TestCase
 @fixture.git(@fixture.dir, "ls-remote", "origin", "refs/tags/1").split.first
   end
 
+  def test_a_checkout_off_main_still_advances_main_with_the_tag
+    merge_fragment("one", "minor")
+    @fixture.branch("elsewhere")
+    cut
+
+    assert_equal @fixture.git(@fixture.dir, "rev-parse", "1.1.0^{commit}"), @fixture.remote_head
+  end
+
   def test_rejected_atomic_push_changes_nothing
     merge_fragment("one", "minor")
     before = [ @fixture.remote_head, @fixture.remote_tags.sort ]

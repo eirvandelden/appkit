@@ -116,7 +116,7 @@ module Semver
     end
 
     def push_atomic(version)
-      git("push", "--atomic", "origin", "refs/heads/main:refs/heads/main",
+      git("push", "--atomic", "origin", "HEAD:refs/heads/main",
 "refs/tags/#{version.tag}:refs/tags/#{version.tag}")
     rescue CommandFailed => error
       git("tag", "-d", version.tag)
