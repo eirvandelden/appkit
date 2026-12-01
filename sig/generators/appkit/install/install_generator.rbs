@@ -29,6 +29,9 @@ module Appkit
       # : () -> void
       def copy_ci_workflow: () -> void
 
+      # : () -> void
+      def copy_dependabot_automerge_workflow: () -> void
+
       private
 
       # : () -> bool

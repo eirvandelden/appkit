@@ -61,6 +61,23 @@ module Appkit
         end
       end
 
+      test "copies the dependabot auto-merge caller workflow" do
+        run_generator
+
+        assert_file ".github/workflows/dependabot-automerge.yml"
+      end
+
+      test "dependabot caller triggers on pull_request_target and calls the reusable workflow" do
+        run_generator
+        caller = YAML.safe_load_file(File.join(destination_root, ".github/workflows/dependabot-automerge.yml"))
+
+        assert_equal %w[opened reopened synchronize], caller.dig(true, "pull_request_target", "types")
+        assert_equal "write", caller.dig("permissions", "contents")
+        assert_equal "write", caller.dig("permissions", "pull-requests")
+        assert_equal "eirvandelden/appkit/.github/workflows/dependabot-automerge.yml@#{Appkit::VERSION.split('.').first}",
+          caller.dig("jobs", "automerge", "uses")
+      end
+
       test "adds include Appkit::Authentication to an ApplicationController that lacks it" do
         write_application_controller
 

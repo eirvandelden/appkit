@@ -63,6 +63,13 @@ module Appkit
         template "github/workflows/ci.yml.tt", ".github/workflows/ci.yml"
       end
 
+      #: () -> void
+      def copy_dependabot_automerge_workflow
+        # template comes from Rails generators, which the railties RBS does not describe.
+        workflow = ".github/workflows/dependabot-automerge.yml"
+        template "github/workflows/dependabot-automerge.yml.tt", workflow
+      end
+
       private
         #: () -> bool
         def sessions_table_exists?
