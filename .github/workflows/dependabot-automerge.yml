@@ -17,6 +17,15 @@ jobs:
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
     steps:
+      - name: Validate merge_method
+        env:
+          MERGE_METHOD: ${{ inputs.merge_method }}
+        run: |
+          case "$MERGE_METHOD" in
+            merge|squash|rebase) ;;
+            *) echo "merge_method must be merge, squash or rebase, got: $MERGE_METHOD" >&2; exit 1 ;;
+          esac
+
       - name: Fetch Dependabot metadata
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
@@ -41,9 +50,4 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MERGE_METHOD: ${{ inputs.merge_method }}
-        run: |
-          case "$MERGE_METHOD" in
-            merge|squash|rebase) ;;
-            *) echo "merge_method must be merge, squash or rebase, got: $MERGE_METHOD" >&2; exit 1 ;;
-          esac
-          gh pr merge --auto "--$MERGE_METHOD" --match-head-commit "$HEAD_SHA" "$PR_URL"
+        run: gh pr merge --auto "--$MERGE_METHOD" --match-head-commit "$HEAD_SHA" "$PR_URL"
