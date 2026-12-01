@@ -129,6 +129,7 @@ GitHub Actions, `dependabot/fetch-metadata` (pinned by SHA), the `gh` CLI, `inst
 - Auto-merge without required checks merges unreviewed bumps.
 - The reusable workflow at `@<major>` tag reaches an app at the next release of that major.
 - The workflow cannot run on a real Dependabot update before rollout.
+- Auto-merge uses `GITHUB_TOKEN`, so GitHub merges as `github-actions[bot]` and starts no `push` run on `main`. A push-triggered build or deploy does not run after an auto-merged update. The README states the limit; the workflow takes no token input.
 
 ## Proof
 

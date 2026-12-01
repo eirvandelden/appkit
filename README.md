@@ -247,6 +247,8 @@ jobs:
 
 `merge_method` is `merge`, `squash` or `rebase` and defaults to `merge`. The repository needs "Allow auto-merge" enabled and branch protection with required status checks on `main`; without required checks the pull request merges at once.
 
+**Limit:** the workflow enables auto-merge with the `GITHUB_TOKEN`, so GitHub merges as `github-actions[bot]`. GitHub starts no workflow run for an event that `GITHUB_TOKEN` causes. An auto-merged update therefore starts no `push` run on `main`: not the app's `ci.yml` `push` run, and not any build or deploy that a `push` to `main` triggers. Run such a build or deploy another way, for example on a schedule or by hand.
+
 Cross-repo reusable workflows require this repo to stay **public** — a private repo would need each consuming app's Settings → Actions → Access to explicitly allow `eirvandelden/appkit`, plus credentials for `bundle install` to fetch the git-sourced gem.
 
 ## Third-party notices
