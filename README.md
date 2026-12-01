@@ -225,6 +225,28 @@ jobs:
       run_system_tests: true
 ```
 
+### Dependabot auto-merge
+
+`.github/workflows/dependabot-automerge.yml` is a reusable workflow that enables auto-merge on a Dependabot pull request when every updated dependency is a patch or minor update. A major update, a git-SHA bump or a pull request from a fork stays open. The caller owns the trigger and the token permissions, so `bin/rails generate appkit:install` copies this thin caller (`templates/github/workflows/dependabot-automerge.yml.tt`):
+
+```yaml
+name: Dependabot auto-merge
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  automerge:
+    uses: eirvandelden/appkit/.github/workflows/dependabot-automerge.yml@main
+    with:
+      merge_method: merge
+```
+
+`merge_method` is `merge`, `squash` or `rebase` and defaults to `merge`. The repository needs "Allow auto-merge" enabled and branch protection with required status checks on `main`; without required checks the pull request merges at once.
+
 Cross-repo reusable workflows require this repo to stay **public** — a private repo would need each consuming app's Settings → Actions → Access to explicitly allow `eirvandelden/appkit`, plus credentials for `bundle install` to fetch the git-sourced gem.
 
 ## Third-party notices
