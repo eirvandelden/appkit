@@ -227,7 +227,7 @@ jobs:
 
 ### Dependabot auto-merge
 
-`.github/workflows/dependabot-automerge.yml` is a reusable workflow that enables auto-merge on a Dependabot pull request when every updated dependency is a patch or minor update. A major update, a git-SHA bump or a pull request from a fork stays open. The caller owns the trigger and the token permissions, so `bin/rails generate appkit:install` copies this thin caller (`templates/github/workflows/dependabot-automerge.yml.tt`):
+`.github/workflows/dependabot-automerge.yml` is a reusable workflow that enables auto-merge on a Dependabot pull request when every updated dependency is a patch or minor update. A major update, a git-SHA bump or a pull request from a fork stays open. The caller owns the trigger and the token permissions, so `bin/rails generate appkit:install` copies this thin caller (`templates/github/workflows/dependabot-automerge.yml.tt`). `<major>` is the moving major tag, as for `rails-ci.yml`. An app that already ran the generator adds the file by hand, because re-running the generator in an app with a `sessions` table also creates an `align_sessions_for_appkit` migration:
 
 ```yaml
 name: Dependabot auto-merge
@@ -240,7 +240,7 @@ permissions:
   pull-requests: write
 jobs:
   automerge:
-    uses: eirvandelden/appkit/.github/workflows/dependabot-automerge.yml@main
+    uses: eirvandelden/appkit/.github/workflows/dependabot-automerge.yml@<major>
     with:
       merge_method: merge
 ```
