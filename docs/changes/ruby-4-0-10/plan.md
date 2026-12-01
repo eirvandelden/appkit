@@ -36,6 +36,8 @@ The semver change on the `semver-releases` branch. Any gem bump. Host apps.
 
 - Ruby bump goes in its own branch and PR, not in `semver-releases` — Etienne asked to "prepare the ruby bump branch"; it keeps the change unrelated to rule 21 hygiene.
 
+- The four redundant `# steep:ignore` comments in `install_generator.rb` also go in this PR — `main`'s `steep` check is red on the newest gems, which blocks the pre-push hook and the PR's `types` job; Etienne chose on 2026-11-26 to remove them rather than open a separate PR.
+
 ## Open questions
 
 None.
@@ -47,6 +49,8 @@ Not affected: a one-line configuration change.
 ## Files that change
 
 `.ruby-version` — `ruby-4.0.9` becomes `ruby-4.0.10`.
+
+`lib/generators/appkit/install/install_generator.rb` — remove four redundant `# steep:ignore` comments so `steep check` passes.
 
 ## Order of work
 
