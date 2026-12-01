@@ -16,7 +16,8 @@ Etienne. The apps clocky, journal_administration, happiness and sticker-app (all
 
 ## Constraints
 
-- Apps call appkit workflows at `@main`: the new workflow is a separate file, takes only optional inputs with defaults, needs no new binstub, file or secret, and the repository stays public.
+- Stacked on `semver-releases` (another session's semver change, unmerged): this change is the first minor version after it. It declares `level: minor` in `changelog.d/dependabot-automerge-workflow.md` and never edits `CHANGELOG.md`. Only a major fragment may hold `### Upgrading`, so the opt-in steps live in the README.
+- Apps call appkit workflows at the moving major tag (`@<major>`), as the semver change does for `rails-ci.yml`: the new workflow is a separate file, takes only optional inputs with defaults, needs no new binstub, file or secret, and the repository stays public.
 - Auto-merge needs the repository setting "Allow auto-merge" and branch protection with required checks on `main`. Without protection it merges at once.
 - Playbook rule 19: pushes to `eirvandelden/*` are allowed; replying on GitHub as Etienne is not.
 
@@ -24,7 +25,7 @@ Etienne. The apps clocky, journal_administration, happiness and sticker-app (all
 
 - Reusable `workflow_call` workflow `.github/workflows/dependabot-automerge.yml` in appkit, from PR 443, with an optional `merge_method` input (`merge`, `squash`, `rebase`; default `merge`).
 - A generator template for the caller and a generator step that copies it.
-- README and CHANGELOG (`### Added`, `### Upgrading`).
+- README section and a `changelog.d` fragment with `level: minor` (`### Added`).
 - After merge, one change per app adding the caller. journal_administration drops its own copy from PR 443.
 
 ## Out of scope
@@ -111,7 +112,7 @@ GitHub Actions, `dependabot/fetch-metadata` (pinned by SHA), the `gh` CLI, `inst
 - `lib/generators/appkit/install/templates/github/workflows/dependabot-automerge.yml.tt` — new caller.
 - `lib/generators/appkit/install/install_generator.rb`, `sig/` — new step and signature.
 - `test/generators/appkit/install_generator_test.rb`, `test/dependabot_automerge_workflow_test.rb` — tests.
-- `README.md`, `CHANGELOG.md` — docs and upgrade steps.
+- `README.md` — docs and opt-in steps.
 
 ## Order of work
 
@@ -119,14 +120,14 @@ GitHub Actions, `dependabot/fetch-metadata` (pinned by SHA), the `gh` CLI, `inst
 2. Add the template and the generator step; regenerate `sig/`.
 3. Add the reusable workflow and its test.
 4. README and CHANGELOG.
-5. Lint, types, tests, scans.
+5. Lint, types, tests, scans. Run `script/semver/bin/surface --base origin/semver-releases --head HEAD` to confirm `minor` passes.
 6. After merge and approval: four app changes.
 
 ## Risks
 
 - `pull_request_target` runs with a write token. No code from the update is checked out, and the head-repo guard blocks forks.
 - Auto-merge without required checks merges unreviewed bumps.
-- The reusable workflow at `@main` reaches every app at merge.
+- The reusable workflow at `@<major>` tag reaches an app at the next release of that major.
 - The workflow cannot run on a real Dependabot update before rollout.
 
 ## Proof
