@@ -1,0 +1,13 @@
+name: Dependabot auto-merge
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  automerge:
+    uses: eirvandelden/appkit/.github/workflows/dependabot-automerge.yml@<%= Appkit::VERSION.split(".").first %>
+    with:
+      merge_method: merge
