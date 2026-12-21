@@ -1,7 +1,7 @@
 module Semver
   # The Findings of one diff.
   class Findings
-    include Enumerable
+    include Enumerable #[Finding]
 
     #: (Array[Finding]) -> void
     def initialize(list)
@@ -9,8 +9,8 @@ module Semver
     end
 
     #: () { (Finding) -> void } -> void
-    def each(&)
-      @list.each(&)
+    def each(...)
+      @list.each(...)
     end
 
     #: () -> Level

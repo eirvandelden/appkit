@@ -1,7 +1,7 @@
-require_relative "semver_test_helper"
+require_relative "surface_test_helper"
 
 class CheckTest < ActiveSupport::TestCase
-  TEMPLATE = "lib/generators/appkit/install/templates/create_things.rb.tt".freeze
+  TEMPLATE = "surface/things.rb".freeze
 
   def setup
     @fixture = GitFixture.new
@@ -13,7 +13,7 @@ class CheckTest < ActiveSupport::TestCase
   end
 
   def check
-    Semver::Check.between(base: "main", head: "work", dir: @fixture.dir)
+    Semver::Check.between(base: "main", head: "work", dir: @fixture.dir, rules: [ SURFACE_RULE ])
   end
 
   def breaking_pr(level)
@@ -125,10 +125,61 @@ class CheckTest < ActiveSupport::TestCase
     assert_empty check.fragment_problems
   end
 
+  def test_an_added_non_markdown_file_in_changelog_d_is_a_problem
+    @fixture.write("changelog.d/notes.txt", "x\n")
+    @fixture.commit("Misnamed fragment")
+
+    error = assert_raises(ArgumentError) { check.verdict }
+    assert_equal "changelog.d/notes.txt is not a fragment: a fragment is changelog.d/<slug>.md", error.message
+  end
+
+  def test_a_dot_prefixed_file_in_changelog_d_is_no_fragment
+    @fixture.write("changelog.d/.gitkeep", "")
+    @fixture.commit("Keep the folder")
+
+    assert_empty check.fragments
+  end
+
+  def test_a_new_minor_fragment_with_upgrading_fails
+    @fixture.write("changelog.d/work.md", fragment_text("minor", "### Upgrading\n1. Run x\n"))
+    @fixture.commit("Minor with upgrading")
+
+    assert_raises(ArgumentError) { check.verdict }
+  end
+
+  def test_known_override_ids_come_from_the_injected_rules
+    @fixture.write("changelog.d/work.md", "---\nlevel: patch\noverrides:\n  migrations: because\n---\n### Fixed\n- x\n")
+    @fixture.commit("Override of a rule the repository lacks")
+
+    error = assert_raises(ArgumentError) { check.verdict }
+    assert_match(/unknown override rule migrations/, error.message)
+  end
+
+  def test_a_broken_fragment_names_its_path_once
+    @fixture.write("changelog.d/work.md", "---\nlevel: [minor\n---\n### Fixed\n- x\n")
+    @fixture.commit("Broken yaml")
+
+    error = assert_raises(ArgumentError) { check.verdict }
+    assert_equal 1, error.message.scan("changelog.d/work.md").size
+  end
+
+  def test_a_broken_pending_fragment_on_the_base_side_names_its_path
+    @fixture.checkout("main")
+    @fixture.write("changelog.d/old.md", "---\nlevel: [minor\n---\n### Fixed\n- x\n")
+    @fixture.commit("Broken on main")
+    @fixture.checkout("work")
+    @fixture.git(@fixture.dir, "merge", "-q", "main")
+    @fixture.write("changelog.d/old.md", fragment_text("minor"))
+    @fixture.commit("Repair it")
+
+    error = assert_raises(ArgumentError) { check.fragment_problems }
+    assert_match(%r{\Achangelog\.d/old\.md: }, error.message)
+  end
+
   def test_override_in_the_fragment_passes
     @fixture.write(TEMPLATE, "class CreateThings; end\n")
     @fixture.write("changelog.d/work.md",
-"---\nlevel: patch\noverrides:\n  migrations: not a table\n---\n### Fixed\n- x\n")
+"---\nlevel: patch\noverrides:\n  surface: not a surface\n---\n### Fixed\n- x\n")
     @fixture.commit("Override")
 
     assert_predicate check.verdict, :passed?

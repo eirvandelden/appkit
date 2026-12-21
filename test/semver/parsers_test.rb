@@ -1,4 +1,4 @@
-require_relative "semver_test_helper"
+require_relative "surface_test_helper"
 
 class ParsersTest < ActiveSupport::TestCase
   P = Semver::Parsers
@@ -151,11 +151,26 @@ class ParsersTest < ActiveSupport::TestCase
   end
 
   def test_pin_all_from_namespace_is_part_of_the_pin
-    text = 'pin_all_from "app/javascript/appkit/controllers", under: "appkit/controllers"' + "\n"
-    renamed = 'pin_all_from "app/javascript/appkit/controllers", under: "new/controllers"' + "\n"
+    text = 'pin_all_from "app/javascript/shared/controllers", under: "shared/controllers"' + "\n"
+    renamed = 'pin_all_from "app/javascript/shared/controllers", under: "new/controllers"' + "\n"
 
-    assert_equal [ "app/javascript/appkit/controllers under:appkit/controllers" ], P.importmap_pins(text).keys
+    assert_equal [ "app/javascript/shared/controllers under:shared/controllers" ], P.importmap_pins(text).keys
     assert_empty P.importmap_pins(text).keys & P.importmap_pins(renamed).keys
+  end
+
+  def test_a_multi_line_pin_all_from_with_an_expression_path_is_read
+    text = %(pin_all_from File.expand_path("../app/javascript/controllers", __dir__),\n  under: "controllers"\n)
+
+    assert_equal({ %(File.expand_path("../app/javascript/controllers", __dir__) under:controllers) => "" },
+                 P.importmap_pins(text))
+  end
+
+  def test_a_trailing_comment_is_not_an_importmap_option
+    assert_equal({ "a" => "a.js" }, P.importmap_pins(%(pin "a", to: "a.js" # under: "x"\n)))
+  end
+
+  def test_invalid_locale_yaml_is_an_unparsed_fact
+    assert_equal({ "unparsed:yaml" => "en: [\n" }, P.locale_keys("en: [\n"))
   end
 
   def test_workflow_input_types_are_facts
@@ -185,8 +200,9 @@ class ParsersTest < ActiveSupport::TestCase
 
   test "the semver code needs the standard library only" do
     script = File.expand_path("../../script", __dir__)
-    code = "require 'semver'; Semver::Parsers.config_options(\"attr_accessor :a\\n\"); Semver::Rules::ALL"
-    _out, err, status = Open3.capture3(RbConfig.ruby, "-I", script, "-e", code)
+    code = "require 'semver'; require 'semver/check'; Semver::Parsers.config_options(\"attr_accessor :a\\n\")"
+    env = ENV.to_h.select { |name, _| name.start_with?("BUNDLE_") }.transform_values { nil }.merge("RUBYOPT" => nil)
+    _out, err, status = Open3.capture3(env, RbConfig.ruby, "--disable-gems", "-I", script, "-e", code)
 
     assert_predicate status, :success?, err
   end

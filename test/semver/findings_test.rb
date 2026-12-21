@@ -1,4 +1,4 @@
-require_relative "semver_test_helper"
+require_relative "surface_test_helper"
 
 class FindingsTest < ActiveSupport::TestCase
   def finding(rule, level)

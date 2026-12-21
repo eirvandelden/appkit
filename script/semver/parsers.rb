@@ -54,7 +54,7 @@ module Semver
       list = detail[/\b#{option}:\s*(%[iw](?:\[[^\]]*\]|\([^)]*\))|\[[^\]]*\]|:\w+)/, 1]
       return [ "unparsed:#{option} #{detail[/\b#{option}:\s*([^,]+)/, 1].to_s.strip}" ] unless list
 
-      list.delete_prefix("%i").delete_prefix("%w").scan(/\w+/)
+      list.delete_prefix("%i").delete_prefix("%w").scan(/\w+/).map(&:to_s)
     end
 
     # The options that name a route: its helper name, its URL and the constraints on it.
@@ -93,7 +93,7 @@ module Semver
       current = scope.last
       case line
       when /\A(class|module|interface)\s+(\S+)(.*)\z/
-        declared = Regexp.last_match(2)
+        declared = Regexp.last_match(2).to_s
         name = qualified(declared, current)
         scope.push({ name: name, private: false })
         facts[name] = line
@@ -121,11 +121,11 @@ module Semver
       owner = current[:name]
       case line
       when /\Adef\s+self\.(\S+?):\s*(.*)\z/ then member(current, facts, "#{owner}.#{Regexp.last_match(1)}",
-Regexp.last_match(2))
+Regexp.last_match(2).to_s)
       when /\Adef\s+(\S+?):\s*(.*)\z/ then member(current, facts, "#{owner}##{Regexp.last_match(1)}",
-Regexp.last_match(2))
+Regexp.last_match(2).to_s)
       when /\Aattr_\w+\s+(\w+):\s*(.*)\z/ then facts["#{owner}##{Regexp.last_match(1)}"] = line
-      when /\A([A-Z]\w*):\s*(.*)\z/ then facts["#{owner}::#{Regexp.last_match(1)}"] = Regexp.last_match(2)
+      when /\A([A-Z]\w*):\s*(.*)\z/ then facts["#{owner}::#{Regexp.last_match(1)}"] = Regexp.last_match(2).to_s
       end
     end
 
@@ -147,7 +147,7 @@ Regexp.last_match(2))
     def self.workflow_inputs(text)
       document = YAML.safe_load(text) || {}
       trigger = document["on"] || document[true] || {}
-      call = trigger.is_a?(Hash) ? trigger["workflow_call"] || {} : {}
+      call = trigger.is_a?(Hash) ? trigger["workflow_call"] || {} : {} #: Hash[String, untyped]
       facts = {} #: Hash[String, String]
       (call["inputs"] || {}).each do |name, spec|
         facts["input:#{name}"] = spec["required"] ? "required" : "optional"
@@ -176,16 +176,71 @@ Regexp.last_match(2))
       end
     end
 
+    # A pin or pin_all_from statement may span lines; its first argument may be an expression, and a trailing
+    # comment is no option. The key is the first argument as written, whitespace collapsed, plus the under: option.
     #: (String) -> Hash[String, String]
     def self.importmap_pins(text)
-      pins = text.scan(/^\s*pin(?:_all_from)?\s+["']([^"']+)["']([^\n]*)/)
-      pins.to_h { |name, options| [ importmap_key(name, options), importmap_target(options) ] }
+      statements = importmap_statements(text).filter_map { |code|
+ code.match(/\Apin(?:_all_from)?\s+(.+)\z/m)&.captures&.first }
+      statements.to_h do |arguments|
+        name, options = importmap_split(arguments)
+        [ importmap_key(name, options), importmap_target(options) ]
+      end
+    end
+
+    # The logical statements: a line that ends in a comma continues on the next line.
+    #: (String) -> Array[String]
+    def self.importmap_statements(text)
+      statements = [] #: Array[String]
+      pending = nil #: String?
+      text.each_line do |raw|
+        line = strip_comment(raw).strip
+        next if line.empty? && pending.nil?
+
+        joined = [ pending, line ].compact.join(" ")
+        pending = joined
+        next if joined.end_with?(",")
+
+        statements << joined
+        pending = nil
+      end
+      statements << pending if pending
+      statements
+    end
+
+    # Cuts a trailing comment, leaving a # inside a string alone.
+    #: (String) -> String
+    def self.strip_comment(line)
+      quote = nil
+      line.each_char.with_index do |char, index|
+        if quote then quote = nil if char == quote
+        elsif char == '"' || char == "'" then quote = char
+        elsif char == "#" then return line[0...index].to_s
+        end
+      end
+      line
+    end
+
+    # Splits "first, rest" at the first comma outside quotes and brackets.
+    #: (String) -> [String, String]
+    def self.importmap_split(arguments)
+      depth = 0
+      quote = nil
+      arguments.each_char.with_index do |char, index|
+        if quote then quote = nil if char == quote
+        elsif char == '"' || char == "'" then quote = char
+        elsif "([{".include?(char) then depth += 1
+        elsif ")]}".include?(char) then depth -= 1
+        elsif char == "," && depth.zero? then return [ arguments[0...index].to_s, arguments[(index + 1)..].to_s ]
+        end
+      end
+      [ arguments, "" ]
     end
 
     #: (String, String) -> String
     def self.importmap_key(name, options)
       under = options[/\bunder:\s*["']([^"']+)["']/, 1]
-      [ name, ("under:#{under}" if under) ].compact.join(" ")
+      [ name.strip.gsub(/\A["']|["']\z/, "").gsub(/\s+/, " "), ("under:#{under}" if under) ].compact.join(" ")
     end
 
     #: (String) -> String
@@ -215,6 +270,7 @@ Regexp.last_match(2))
 
     private_class_method :route_actions, :route_action_list, :route_identity, :route_fact, :rbs_line,
                          :qualified, :rbs_member, :member, :workflow_permissions, :permission_facts,
-                         :importmap_key, :importmap_target, :flatten_locale
+                         :importmap_key, :importmap_target, :importmap_statements, :strip_comment,
+                         :importmap_split, :flatten_locale
   end
 end
