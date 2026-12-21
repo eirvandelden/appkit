@@ -9,3 +9,6 @@
 - **Public surface** — everything an app can depend on: migration templates, generator templates, config options, routes, RBS signatures, the gemspec, the reusable workflow, importmap pins and locale keys.
 - **Override** — an entry in a fragment's `overrides` that lets a change pass below a rule's floor, with a written reason; the check shows the reason.
 - **Last release** — the newest `X.Y.Z` tag reachable from `main`; the next version is this one bumped by the pending level.
+- **Major tag** — the bare major number, such as `7`, that points at the commit of the newest release of that major. Apps pin `@7`.
+- **Stamped file** — a file that a release rewrites to hold the new version. `Stamp::LINES` lists each one. appkit has one, `lib/appkit/version.rb`. `CHANGELOG.md` is written too, but it is not a stamped file.
+- **Version line** — the line in a stamped file that holds the version, written as a template in which `%s` stands for `X.Y.Z`. appkit's is `VERSION = "%s"`.
