@@ -41,8 +41,7 @@ module Appkit
     # don't get a check that could never be meaningfully green.
     #: () -> void
     def register_cache_check
-      # solid_cache ships no RBS in the collection.
-      return unless defined?(SolidCache) && Rails.cache.is_a?(SolidCache::Store) # steep:ignore UnknownConstant
+      return unless defined?(SolidCache) && Rails.cache.is_a?(SolidCache::Store)
 
       # okcomputer ships no RBS in the collection.
       ::OkComputer::Registry.register("cache", ::OkComputer::CacheCheckSolidCache.new) # steep:ignore UnknownConstant

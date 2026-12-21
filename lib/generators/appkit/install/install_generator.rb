@@ -6,8 +6,7 @@ module Appkit
     class InstallGenerator < Rails::Generators::Base
       include Rails::Generators::Migration
 
-      # __dir__ is nil only inside eval, which never loads this file.
-      source_root File.expand_path("templates", __dir__) # steep:ignore ArgumentTypeMismatch
+      source_root File.expand_path("templates", __dir__)
 
       ERROR_PAGES = %w[
         404.html

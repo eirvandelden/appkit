@@ -19,4 +19,5 @@ gem "lefthook", require: false
 
 # Type signatures: rbs-inline generates sig/ from the #: comments, steep checks it.
 gem "rbs-inline", "~> 0.14", require: false
-gem "steep", "~> 2.1", require: false
+# steep 2.2 needs rbs ~> 4.3, whose core signatures type __dir__ as String (install_generator.rb source_root).
+gem "steep", "~> 2.2", require: false
