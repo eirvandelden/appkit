@@ -11,50 +11,26 @@ module Semver
 
     #: (String, ?path: String?) -> Fragment
     def self.parse(text, path: nil)
-      build(text, path)
-    rescue ArgumentError => error
-      raise if path.nil? || error.message.start_with?("#{path}: ")
-
-      raise ArgumentError, "#{path}: #{error.message}"
+      named(path) { build(text, path) }
     end
 
-    #: (String, String?) -> Fragment
-    def self.build(text, path)
-      match = FRONT_MATTER.match(text) or raise ArgumentError, "fragment has no front matter"
-      meta = front_matter(match[1])
-      raise ArgumentError, "fragment has no level" unless meta.key?("level")
-
-      new(level: Level.parse(meta["level"].to_s), overrides: meta["overrides"] || {},
-          sections: parse_sections(match[2]), path: path)
-    end
-
-    #: (String) -> Hash[String, untyped]
-    def self.front_matter(yaml)
-      meta = YAML.safe_load(yaml) || {}
-      raise ArgumentError, "fragment front matter must be a mapping" unless meta.is_a?(Hash)
-
-      meta
-    rescue Psych::Exception => error
-      raise ArgumentError, "fragment front matter is not valid YAML: #{error.message}"
+    # The level alone, from the front matter: the PR check reads the base side this way, so a pending fragment that a
+    # newer section rule refuses can still be repaired.
+    #: (String, ?path: String?) -> Level
+    def self.level_in(text, path: nil)
+      named(path) { level_from(front_matter(split(text)[1].to_s)) }
     end
 
     #: (String, ?known_rules: Array[String]?, ?path: String?) -> Fragment
     def self.validate!(text, known_rules: nil, path: nil)
-      fragment = parse(text, path: path)
-      fragment.validate!(known_rules: known_rules)
-      fragment
-    rescue ArgumentError => error
-      raise if path.nil? || error.message.start_with?("#{path}: ")
-
-      raise ArgumentError, "#{path}: #{error.message}"
+      named(path) { parse(text, path: path).tap { |fragment| fragment.validate!(known_rules: known_rules) } }
     end
 
     # Raises for a nested file, or for a file that is not README.md, does not end in .md and does not start with a dot.
     #: (String) -> Array[Fragment]
     def self.pending(dir)
       files = Dir.glob(File.join(dir, "**", "*"), File::FNM_DOTMATCH).select { |file| File.file?(file) }
-      files = files.reject { |file|
- file == File.join(dir, "README.md") || File.basename(file).start_with?(".") && !file.end_with?(".md") }
+      files = files.reject { |file| file == File.join(dir, "README.md") || ignored?(file) }
       files.each { |file| refuse_nested!(file, dir) }
       files.each { |file| refuse_unless_markdown!(file, dir) }
       files.map { |file| validate!(File.read(file), path: file) }
@@ -74,6 +50,52 @@ module Semver
       return if File.dirname(file) == dir
 
       raise ArgumentError, "#{file} is nested: a fragment is a top-level file, #{dir}/<slug>.md"
+    end
+
+    # Prefixes every ArgumentError with "<path>: " once, when a path is given.
+    #: [T] (String?) { () -> T } -> T
+    def self.named(path)
+      yield
+    rescue ArgumentError => error
+      raise if path.nil? || error.message.start_with?("#{path}: ")
+
+      raise ArgumentError, "#{path}: #{error.message}"
+    end
+
+    #: (String, String?) -> Fragment
+    def self.build(text, path)
+      match = split(text)
+      meta = front_matter(match[1].to_s)
+      new(level: level_from(meta), overrides: meta["overrides"] || {}, sections: parse_sections(match[2].to_s),
+          path: path)
+    end
+
+    #: (String) -> MatchData
+    def self.split(text)
+      FRONT_MATTER.match(text) or raise ArgumentError, "fragment has no front matter"
+    end
+
+    #: (String) -> Hash[String, untyped]
+    def self.front_matter(yaml)
+      meta = YAML.safe_load(yaml) || {}
+      raise ArgumentError, "fragment front matter must be a mapping" unless meta.is_a?(Hash)
+
+      meta
+    rescue Psych::Exception => error
+      raise ArgumentError, "fragment front matter is not valid YAML: #{error.message}"
+    end
+
+    #: (Hash[String, untyped]) -> Level
+    def self.level_from(meta)
+      raise ArgumentError, "fragment has no level" unless meta.key?("level")
+
+      Level.parse(meta["level"].to_s)
+    end
+
+    # A dot-prefixed file that is not Markdown, such as .gitkeep or .DS_Store.
+    #: (String) -> bool
+    def self.ignored?(file)
+      File.basename(file).start_with?(".") && !file.end_with?(".md")
     end
 
     #: (String) -> Hash[String, Array[String]]
@@ -98,7 +120,7 @@ module Semver
       sections
     end
 
-    private_class_method :parse_sections
+    private_class_method :named, :build, :split, :front_matter, :level_from, :ignored?, :parse_sections
 
     # The lines of one section; empty when the fragment has none.
     #: (String) -> Array[String]

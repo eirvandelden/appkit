@@ -71,12 +71,16 @@ class CheckTest < ActiveSupport::TestCase
     assert_match(%r{changelog\.d/feature/work\.md.*changelog\.d/<slug>\.md}, error.message)
   end
 
-  def pending_major_on_main
+  def pending_on_main(path, text)
     @fixture.checkout("main")
-    @fixture.write("changelog.d/old.md", fragment_text("major"))
-    @fixture.commit("Pending major on main")
+    @fixture.write(path, text)
+    @fixture.commit("Pending on main")
     @fixture.checkout("work")
     @fixture.git(@fixture.dir, "merge", "-q", "main")
+  end
+
+  def pending_major_on_main
+    pending_on_main("changelog.d/old.md", fragment_text("major"))
   end
 
   def test_deleting_a_pending_fragment_is_a_problem
@@ -85,6 +89,31 @@ class CheckTest < ActiveSupport::TestCase
     @fixture.commit("Drop the pending fragment")
 
     assert_match(%r{changelog\.d/old\.md.*deleted}, check.fragment_problems.join)
+  end
+
+  def test_deleting_a_stray_non_markdown_file_is_no_problem
+    pending_on_main("changelog.d/notes.txt", "notes\n")
+    @fixture.remove("changelog.d/notes.txt")
+    @fixture.commit("Drop the stray file")
+
+    assert_empty check.fragment_problems
+  end
+
+  def test_editing_a_stray_non_markdown_file_is_a_problem
+    pending_on_main("changelog.d/notes.txt", "notes\n")
+    @fixture.write("changelog.d/notes.txt", "more notes\n")
+    @fixture.commit("Edit the stray file")
+
+    assert_equal [ "changelog.d/notes.txt is not a fragment: a fragment is changelog.d/<slug>.md" ],
+                 check.fragment_problems
+  end
+
+  def test_repairing_a_pending_fragment_with_a_repeated_section_is_no_problem
+    pending_on_main("changelog.d/old.md", "---\nlevel: minor\n---\n### Fixed\n- a\n\n### Fixed\n- b\n")
+    @fixture.write("changelog.d/old.md", fragment_text("minor"))
+    @fixture.commit("Repair the pending fragment")
+
+    assert_empty check.fragment_problems
   end
 
   def test_lowering_a_pending_fragment_is_a_problem

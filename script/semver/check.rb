@@ -43,9 +43,9 @@ module Semver
     def fragment_problems
       @surface.edited(DIR).filter_map do |path, before, after|
         next unless fragment_path?(path)
+        next stray(path, after) unless path.end_with?(".md")
 
-        invalid(path,
-after) || problem(path, Fragment.parse(before, path: path).level, after && Fragment.parse(after, path: path).level)
+        invalid(path, after) || problem(path, before, after)
       end
     end
 
@@ -73,6 +73,14 @@ after) || problem(path, Fragment.parse(before, path: path).level, after && Fragm
       all
     end
 
+    # A file in the directory that is no fragment stops the release, so deleting it is the repair.
+    def stray(path, after)
+      Fragment.refuse_unless_markdown!(path, DIR) if after
+      nil
+    rescue ArgumentError => error
+      error.message
+    end
+
     # An edited fragment must stay valid, or the release run rejects it and nothing is published.
     def invalid(path, text)
       return unless text
@@ -83,9 +91,12 @@ after) || problem(path, Fragment.parse(before, path: path).level, after && Fragm
       error.message
     end
 
-    def problem(path, was, now)
-      return "#{path}: a fragment already pending on the base branch is deleted" unless now
+    # The base side is read for its level alone, so the PR that repairs a pending fragment can pass.
+    def problem(path, before, after)
+      return "#{path}: a fragment already pending on the base branch is deleted" unless after
 
+      was = Fragment.level_in(before, path: path)
+      now = Fragment.level_in(after, path: path)
       "#{path}: the level of a pending fragment is lowered from #{was} to #{now}" if now < was
     end
   end

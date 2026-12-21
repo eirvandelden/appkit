@@ -114,6 +114,19 @@ class FragmentTest < ActiveSupport::TestCase
     assert_match(%r{\Achangelog\.d/a\.md: }, error.message)
   end
 
+  def test_level_in_reads_the_level_of_a_fragment_that_parse_refuses
+    text = "---\nlevel: minor\n---\n### Fixed\n- a\n\n### Fixed\n- b\n"
+
+    assert_equal Semver::Level::MINOR, Semver::Fragment.level_in(text)
+  end
+
+  def test_level_in_names_the_path_of_broken_front_matter
+    text = "---\nlevel: [minor\n---\n### Fixed\n- x\n"
+    error = assert_raises(ArgumentError) { Semver::Fragment.level_in(text, path: "changelog.d/a.md") }
+
+    assert_match(%r{\Achangelog\.d/a\.md: fragment front matter is not valid YAML}, error.message)
+  end
+
   def test_a_date_in_the_front_matter_names_the_fragment_path
     error = assert_raises(ArgumentError) { Semver::Fragment.parse("---\nlevel: patch\nwhen: 2026-01-01\n---\n### Fixed\n- x\n", path: "changelog.d/a.md") }
 
