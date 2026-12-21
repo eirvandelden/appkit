@@ -2,6 +2,11 @@
 
 **Note:** appkit follows semver. Each release has a section here, newest first, headed `## X.Y.Z - YYYY-MM-DD`, and a git tag `X.Y.Z`. Pin `tag: "X.Y.Z"` in your Gemfile. A release workflow writes the sections from the fragments in `changelog.d/`. Do not edit them by hand.
 
+## 7.0.1 - 2026-12-21
+
+### Fixed
+- appkit's own `bundle exec rake steep` check passes again. Newer signatures (`rbs` 4.3 and the `solid_cache` types in `ruby/gem_rbs_collection`) made two `# steep:ignore` comments redundant, so they are gone, and appkit's development `Gemfile` requires `steep ~> 2.2`. Apps need no change.
+
 ## 7.0.0 - 2026-12-02
 
 ### Added

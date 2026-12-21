@@ -1,3 +1,3 @@
 module Appkit
-  VERSION = "7.0.0" #: String
+  VERSION = "7.0.1" #: String
 end
