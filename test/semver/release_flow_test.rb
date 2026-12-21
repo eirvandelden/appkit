@@ -27,7 +27,7 @@ class ReleaseFlowTest < ActiveSupport::TestCase
     end
 
     assert_includes @fixture.remote_tags, "1.3.0"
-    assert_includes @runner.releases.keys, "1.3.0"
+    assert_equal "### Added\n- Shiny.", @runner.releases["1.3.0"]
     assert @fixture.stamped?("1.3.0")
     assert_includes @fixture.read("CHANGELOG.md"), "## 1.3.0 - 2026-02-03\n\n### Added\n- Shiny."
     refute_path_exists File.join(@fixture.dir, "changelog.d/feature.md")
