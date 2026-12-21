@@ -33,7 +33,8 @@ module Semver
 
     #: (Version?) -> Array[String]
     def subjects_since(version)
-      range = version ? [ "refs/tags/#{version.tag}..HEAD" ] : []
+      range = [] #: Array[String]
+      range << "refs/tags/#{version.tag}..HEAD" if version
       git("log", "--format=%s", *range).split("\n")
     end
 
@@ -97,16 +98,16 @@ module Semver
     end
 
     def changelog_notes(version)
-      return "Release #{version}" unless File.exist?("CHANGELOG.md")
+      return "Release #{version}" unless File.exist?(Stamp::CHANGELOG)
 
-      section = File.read("CHANGELOG.md")[/^## #{Regexp.escape(version.to_s)} - .*?\n(.*?)(?=^## |\z)/m, 1].to_s.strip
+      section = File.read(Stamp::CHANGELOG)[/^## #{Regexp.escape(version.to_s)} - .*?\n(.*?)(?=^## |\z)/m, 1].to_s.strip
       section.empty? ? "Release #{version}" : section
     end
 
     def move_major_tag(newest)
       return if remote_tag_commit(newest.major_tag) == git("rev-parse", "refs/tags/#{newest.tag}^{commit}").strip
 
-      git("tag", "-f", newest.major_tag, newest.tag)
+      git("tag", "-f", newest.major_tag, "#{newest.tag}^{commit}")
       git("push", "--force", "origin", "refs/tags/#{newest.major_tag}")
     end
 
@@ -120,9 +121,14 @@ module Semver
 "refs/tags/#{version.tag}:refs/tags/#{version.tag}")
     rescue CommandFailed => error
       git("tag", "-d", version.tag)
-      raise unless error.message.include?("rejected")
+      raise unless lost_race?(error.message)
 
       raise Rejected, error.message
+    end
+
+    # Only a push that lost a race on main is retried; a ruleset or a hook that declines it is not a race.
+    def lost_race?(message)
+      message.match?(/-> main\b.*\((fetch first|non-fast-forward)\)/)
     end
   end
 end

@@ -1,5 +1,11 @@
 #!/usr/bin/env ruby
-# Cuts the next release from the pending changelog fragments. Run from the repository root.
+# Cuts the next release from the pending changelog fragments. Run from the repository root, in GitHub Actions.
 require_relative "../../semver"
 
-Semver::Release.pending(repository: Semver::Repository.new).cut
+unless ENV["GITHUB_ACTIONS"] == "true"
+  warn "semver release runs only in GitHub Actions: it resets and cleans the checkout"
+  exit 1
+end
+
+released = Semver::Release.pending(repository: Semver::Repository.new).cut
+puts(released ? "released #{released}" : "nothing to release")

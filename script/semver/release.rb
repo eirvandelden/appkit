@@ -34,12 +34,15 @@ module Semver
       "## #{version} - #{@today.strftime('%F')}\n\n#{body}\n"
     end
 
-    #: () -> void
+    # The published version, or nil when nothing was due.
+    #: () -> Version?
     def cut
       @repository.refresh
+      Stamper.check!
       @repository.reconcile(@repository.merged_versions)
       ATTEMPTS.times do
-        return if attempt
+        published = attempt
+        return published.first if published
       end
       raise Repository::CommandFailed, "release not published after #{ATTEMPTS} attempts: #{@rejection}"
     end
@@ -53,12 +56,13 @@ module Semver
     end
 
     # Only #cut calls this, on a Release it has just replanned from the tip of main.
-    #: () -> void
+    #: () -> Version
     def publish
-      paths = Stamp.apply(version: version, notes: notes, fragments: @fragments)
+      paths = Stamper.apply(version: version, notes: notes, fragments: @fragments)
       @repository.stage(version, paths: paths)
       @repository.publish
       @repository.ensure_release(version, body)
+      version
     end
 
     private
@@ -84,14 +88,14 @@ module Semver
 
     # One numbered list across the fragments, in the order they were added.
     def upgrading_lines
-      steps = @fragments.flat_map { |fragment| fragment.sections.fetch("Upgrading", []).slice_before(/\A\d+\.\s/).to_a }
+      steps = @fragments.flat_map { |fragment| fragment.lines("Upgrading").slice_before(/\A\d+\.\s/).to_a }
       steps.each_with_index.flat_map do |step, index|
         [ "#{index + 1}. #{step.first.sub(/\A\d+\.\s*/, '')}", *step.drop(1) ]
       end
     end
 
     def plain_lines(name)
-      @fragments.flat_map { |fragment| fragment.sections.fetch(name, []) }
+      @fragments.flat_map { |fragment| fragment.lines(name) }
     end
 
     # A release with no fragment lists every commit since the last release.
@@ -99,14 +103,11 @@ module Semver
       @repository.subjects_since(@last).map { |subject| "- #{subject}" }.join("\n")
     end
 
-    # Replans from the tip of main. Returns true when nothing is left to do.
+    # Replans from the tip of main. Returns [published version or nil] when done, nil after a lost race.
     def attempt
       @repository.refresh
       release = self.class.pending(repository: @repository, dir: @dir, today: @today)
-      return true unless release.due?
-
-      release.publish
-      true
+      [ (release.publish if release.due?) ]
     rescue Repository::Rejected => error
       @rejection = error.message
       false

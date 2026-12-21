@@ -6,6 +6,12 @@ require "fileutils"
 require "open3"
 require "date"
 
+# A git hook sets GIT_DIR and friends, and GIT_DIR wins over `git -C`: without this the fixtures would commit into
+# the real repository. The global and system config go too, so no hooksPath or signing reaches a fixture.
+ENV.keys.grep(/\AGIT_/).each { |name| ENV.delete(name) }
+ENV["GIT_CONFIG_GLOBAL"] = "/dev/null"
+ENV["GIT_CONFIG_NOSYSTEM"] = "1"
+
 $LOAD_PATH.unshift File.expand_path("../../script", __dir__)
 require "semver"
 
@@ -78,6 +84,17 @@ class GitFixture
     File.read(File.join(@dir, path))
   end
 
+  # Writes each stamped file holding only its version line at version, plus CHANGELOG.md.
+  def write_version(version, changelog: "# Changelog\n")
+    Semver::Stamp::LINES.each { |path, template| write(path, "#{template % version}\n") }
+    write(Semver::Stamp::CHANGELOG, changelog)
+  end
+
+  # Every stamped file holds its version line at version.
+  def stamped?(version)
+    Semver::Stamp::LINES.all? { |path, template| read(path).include?(template % version) }
+  end
+
   def git(dir, *args)
     out, status = Open3.capture2e("git", "-C", dir, *args)
     raise "git #{args.join(' ')} failed: #{out}" unless status.success?
@@ -85,17 +102,28 @@ class GitFixture
   end
 
   def advance_remote(path, content, message)
-    clone = File.join(@root, "other")
+    GitFixture.advance(@remote, File.join(@root, "other"), path, content, message)
+  end
+
+  # Another clone pushes a commit to the remote's main: the push that follows in the fixture loses the race.
+  def self.advance(remote, clone, path, content, message)
     FileUtils.rm_rf(clone)
-    git(@root, "clone", "-q", @remote, clone)
-    git(clone, "config", "user.name", "Other")
-    git(clone, "config", "user.email", "other@example.com")
-    git(clone, "config", "commit.gpgsign", "false")
+    run(File.dirname(clone), "clone", "-q", remote, clone)
+    run(clone, "config", "user.name", "Other")
+    run(clone, "config", "user.email", "other@example.com")
+    run(clone, "config", "commit.gpgsign", "false")
     FileUtils.mkdir_p(File.dirname(File.join(clone, path)))
     File.write(File.join(clone, path), content)
-    git(clone, "add", "-A")
-    git(clone, "commit", "-q", "-m", message)
-    git(clone, "push", "-q", "origin", "main")
+    run(clone, "add", "-A")
+    run(clone, "commit", "-q", "-m", message)
+    run(clone, "push", "-q", "origin", "main")
+  end
+
+  def self.run(dir, *args)
+    out, status = Open3.capture2e("git", "-C", dir, *args)
+    raise "git #{args.join(' ')} failed: #{out}" unless status.success?
+
+    out.strip
   end
 
   def remote_head
@@ -147,8 +175,8 @@ class FakeRunner
       @reject_major_pushes -= 1
       raise Semver::Repository::CommandFailed, "rejected: the major tag push was refused"
     end
-    return git(cmd) unless push_rejected?(cmd)
-    raise Semver::Repository::CommandFailed, "rejected: remote has moved"
+    race_before(cmd)
+    git(cmd)
   end
 
   def major_push?(cmd)
@@ -173,11 +201,19 @@ class FakeRunner
     end
   end
 
-  def push_rejected?(cmd)
-    return false unless cmd[1] == "push" && cmd.include?("--atomic") && @reject_pushes.positive?
+  # A lost race is real: another clone pushes to main first, then the real `git push --atomic` fails with git's own
+  # "(fetch first)".
+  def race_before(cmd)
+    return unless cmd[1] == "push" && cmd.include?("--atomic") && @reject_pushes.positive?
+
     @reject_pushes -= 1
-    @on_reject&.call
-    true
+    (@on_reject || method(:advance_origin)).call
+  end
+
+  def advance_origin
+    remote = git(%w[git remote get-url origin]).strip
+    @races = @races.to_i + 1
+    GitFixture.advance(remote, File.join(File.dirname(remote), "racer"), "race-#{@races}.txt", "x\n", "Race #{@races}")
   end
 
   def git(cmd)
@@ -187,6 +223,7 @@ class FakeRunner
   end
 end
 
-def fragment_text(level, body = "### Added\n- A thing.\n")
+def fragment_text(level, body = nil)
+  body ||= level == "major" ? "### Added\n- A thing.\n\n### Upgrading\n1. Run it.\n" : "### Added\n- A thing.\n"
   "---\nlevel: #{level}\n---\n#{body}"
 end

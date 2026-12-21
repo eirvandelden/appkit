@@ -10,17 +10,19 @@ module Semver
       match = PATTERN.match(text.to_s.strip)
       raise ArgumentError, "not a semver version: #{text.inspect}" unless match
 
-      new(*match.captures.map(&:to_i))
+      new(match[1].to_i, match[2].to_i, match[3].to_i)
     end
 
     #: (Integer, Integer, Integer) -> void
     def initialize(major, minor, patch)
-      @parts = [ major, minor, patch ]
+      @parts = [ major, minor, patch ] #: Array[Integer]
     end
 
     #: (Level) -> Version
     def bump(level)
-      major, minor, patch = @parts
+      major = @parts.fetch(0)
+      minor = @parts.fetch(1)
+      patch = @parts.fetch(2)
       case level.to_s
       when "major" then self.class.new(major + 1, 0, 0)
       when "minor" then self.class.new(major, minor + 1, 0)
@@ -47,12 +49,12 @@ module Semver
 
     #: () -> String
     def major_tag
-      @parts.first.to_s
+      major.to_s
     end
 
     #: () -> Integer
     def major
-      @parts.first
+      @parts.fetch(0)
     end
 
     #: (untyped) -> bool

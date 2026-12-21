@@ -122,6 +122,42 @@ class RepositoryTest < ActiveSupport::TestCase
     assert_raises(Semver::Repository::CommandFailed) { @repository.ensure_release(Semver::Version.parse("1.0.0"), "n") }
   end
 
+  def test_the_fixture_ignores_an_inherited_git_dir
+    decoy = GitFixture.new
+    before = [ decoy.head, decoy.git(decoy.dir, "status", "--porcelain") ]
+    helper = File.expand_path("semver_test_helper.rb", __dir__)
+    code = "require #{helper.inspect}; f = GitFixture.new; f.write('x.txt', 'x'); f.commit('inside'); f.cleanup"
+    env = { "GIT_DIR" => File.join(decoy.dir, ".git"), "GIT_INDEX_FILE" => File.join(decoy.dir, ".git", "index") }
+    _out, err, status = Open3.capture3(env, RbConfig.ruby, "-e", code)
+
+    assert_predicate status, :success?, err
+    assert_equal before, [ decoy.head, decoy.git(decoy.dir, "status", "--porcelain") ]
+    decoy.cleanup
+  end
+
+  def test_the_default_runner_returns_stdout_only
+    assert_equal "out\n", Semver::Repository::DEFAULT_RUNNER.call("sh", "-c", "echo out; echo noise >&2")
+  end
+
+  def test_the_default_runner_raises_with_stderr
+    error = assert_raises(Semver::Repository::CommandFailed) do
+      Semver::Repository::DEFAULT_RUNNER.call("sh", "-c", "echo boom >&2; exit 3")
+    end
+
+    assert_includes error.message, "boom"
+  end
+
+  def test_publish_pushes_main_and_the_tag_atomically_then_the_major_tag
+    @fixture.write("a.md", "x\n")
+    @repository.stage(Semver::Version.parse("1.1.0"), paths: [ "a.md" ])
+    @repository.publish
+    pushes = @runner.calls.select { |call| call[1] == "push" }
+
+    assert_equal %w[git push --atomic origin HEAD:refs/heads/main refs/tags/1.1.0:refs/tags/1.1.0], pushes.first
+    assert_equal %w[git push --force origin refs/tags/1], pushes.last
+    assert_equal 2, pushes.size
+  end
+
   private
 
   def commit_on(date, message)

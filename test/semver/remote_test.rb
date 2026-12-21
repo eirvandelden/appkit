@@ -4,8 +4,7 @@ class RemoteTest < ActiveSupport::TestCase
   def setup
     @fixture = GitFixture.new
     @runner = FakeRunner.new(@fixture.dir)
-    @fixture.write("CHANGELOG.md", "# Changelog\n")
-    @fixture.write("lib/appkit/version.rb", "module Appkit\n  VERSION = \"1.0.0\"\nend\n")
+    @fixture.write_version("1.0.0")
     @fixture.commit("Baseline")
     @fixture.tag("1.0.0")
     @fixture.tag("1")
@@ -56,11 +55,12 @@ class RemoteTest < ActiveSupport::TestCase
 
   def test_rejected_atomic_push_changes_nothing
     merge_fragment("one", "minor")
-    before = [ @fixture.remote_head, @fixture.remote_tags.sort ]
+    before = @fixture.remote_tags.sort
     @runner.reject_pushes = 3
     assert_raises(Semver::Repository::CommandFailed) { cut }
 
-    assert_equal before, [ @fixture.remote_head, @fixture.remote_tags.sort ]
+    assert_equal before, @fixture.remote_tags.sort
+    assert_not_includes @fixture.git(@fixture.dir, "log", "--format=%s", "origin/main"), "Release 1.1.0"
   end
 
   def test_run_fails_after_three_rejected_attempts
@@ -69,7 +69,7 @@ class RemoteTest < ActiveSupport::TestCase
 
     error = assert_raises(Semver::Repository::CommandFailed) { cut }
     assert_match(/after 3 attempts/, error.message)
-    assert_match(/remote has moved/, error.message)
+    assert_match(/fetch first/, error.message)
     assert_equal 3, @runner.calls.count { |call| call[1] == "push" && call.include?("--atomic") }
   end
 
@@ -128,5 +128,34 @@ class RemoteTest < ActiveSupport::TestCase
 
     assert_equal @fixture.git(@fixture.dir, "ls-remote", "origin", "refs/tags/1.1.0").split.first,
                  @fixture.git(@fixture.dir, "ls-remote", "origin", "refs/tags/1").split.first
+  end
+
+  def test_a_push_declined_by_a_hook_stops_on_the_first_attempt
+    merge_fragment("one", "minor")
+    hook = File.join(@fixture.remote, "hooks", "pre-receive")
+    FileUtils.mkdir_p(File.dirname(hook))
+    File.write(hook, "#!/bin/sh\necho declined >&2\nexit 1\n")
+    File.chmod(0o755, hook)
+
+    error = assert_raises(Semver::Repository::CommandFailed) { cut }
+
+    assert_not_instance_of Semver::Repository::Rejected, error
+    assert_match(/pre-receive hook declined/, error.message)
+    assert_equal 1, @runner.calls.count { |call| call[1] == "push" && call.include?("--atomic") }
+  end
+
+  def test_the_first_run_puts_the_major_tag_on_the_commit_of_an_annotated_release
+    fixture = GitFixture.new
+    fixture.write_version("7.0.0")
+    fixture.commit("Release 7.0.0")
+    fixture.git(fixture.dir, "tag", "-a", "-m", "Release 7.0.0", "7.0.0")
+    fixture.push
+    repository = Semver::Repository.new(runner: FakeRunner.new(fixture.dir))
+    Dir.chdir(fixture.dir) { repository.reconcile(repository.merged_versions) }
+
+    assert_equal "commit", fixture.git(fixture.dir, "cat-file", "-t", "refs/tags/7")
+    assert_equal fixture.git(fixture.dir, "rev-parse", "7.0.0^{commit}"),
+fixture.git(fixture.dir, "rev-parse", "refs/tags/7")
+    fixture.cleanup
   end
 end
