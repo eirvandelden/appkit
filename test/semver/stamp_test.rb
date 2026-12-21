@@ -27,7 +27,7 @@ class StampTest < ActiveSupport::TestCase
   def test_check_passes_when_every_stamped_file_holds_its_version_line
     seed("1.0.0")
 
-    in_dir { Semver::Stamper.check! }
+    assert_nothing_raised { in_dir { Semver::Stamper.check! } }
   end
 
   def test_check_refuses_a_stamped_file_without_its_version_line

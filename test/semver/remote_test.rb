@@ -156,6 +156,7 @@ class RemoteTest < ActiveSupport::TestCase
     assert_equal "commit", fixture.git(fixture.dir, "cat-file", "-t", "refs/tags/7")
     assert_equal fixture.git(fixture.dir, "rev-parse", "7.0.0^{commit}"),
 fixture.git(fixture.dir, "rev-parse", "refs/tags/7")
-    fixture.cleanup
+  ensure
+    fixture&.cleanup
   end
 end

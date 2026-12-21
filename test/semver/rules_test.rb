@@ -104,7 +104,8 @@ class RulesTest < ActiveSupport::TestCase
 
     assert_equal 1, status.exitstatus
     assert_match(/FAIL #{Regexp.escape(TEMPLATES)}.*needs at least major/, out)
-    fixture.cleanup
+  ensure
+    fixture&.cleanup
   end
 
   def test_the_migrations_override_in_a_fragment_passes
@@ -116,6 +117,7 @@ class RulesTest < ActiveSupport::TestCase
     fixture.commit("Override")
 
     assert_predicate Semver::Check.between(base: "main", head: "work", dir: fixture.dir).verdict, :passed?
-    fixture.cleanup
+  ensure
+    fixture&.cleanup
   end
 end

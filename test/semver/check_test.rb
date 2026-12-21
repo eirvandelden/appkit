@@ -173,7 +173,8 @@ class CheckTest < ActiveSupport::TestCase
     @fixture.write("changelog.d/work.md", fragment_text("minor", "### Upgrading\n1. Run x\n"))
     @fixture.commit("Minor with upgrading")
 
-    assert_raises(ArgumentError) { check.verdict }
+    error = assert_raises(ArgumentError) { check.verdict }
+    assert_match(/must declare level major/, error.message)
   end
 
   def test_known_override_ids_come_from_the_injected_rules
