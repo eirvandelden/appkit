@@ -152,10 +152,10 @@ class RemoteTest < ActiveSupport::TestCase
     fixture.push
     repository = Semver::Repository.new(runner: FakeRunner.new(fixture.dir))
     Dir.chdir(fixture.dir) { repository.reconcile(repository.merged_versions) }
+    release_commit = fixture.git(fixture.dir, "rev-parse", "7.0.0^{commit}")
 
     assert_equal "commit", fixture.git(fixture.dir, "cat-file", "-t", "refs/tags/7")
-    assert_equal fixture.git(fixture.dir, "rev-parse", "7.0.0^{commit}"),
-fixture.git(fixture.dir, "rev-parse", "refs/tags/7")
+    assert_equal release_commit, fixture.git(fixture.dir, "rev-parse", "refs/tags/7")
   ensure
     fixture&.cleanup
   end

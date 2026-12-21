@@ -85,11 +85,19 @@ class RulesTest < ActiveSupport::TestCase
   end
 
   def test_changing_a_workflow_input_type_is_major
-    spec = ->(type) {
- "on:\n  workflow_call:\n    inputs:\n      flag:\n        type: #{type}\n        default: true\n" }
+    spec = lambda do |type|
+      <<~YAML
+        on:
+          workflow_call:
+            inputs:
+              flag:
+                type: #{type}
+                default: true
+      YAML
+    end
+    found = levels("workflow", ".github/workflows/rails-ci.yml", spec.call("boolean"), spec.call("string"))
 
-    assert_includes levels("workflow", ".github/workflows/rails-ci.yml", spec.call("boolean"), spec.call("string")),
-"major"
+    assert_includes found, "major"
   end
 
   def test_bin_surface_fails_a_patch_pr_that_adds_a_migration_template
@@ -112,8 +120,8 @@ class RulesTest < ActiveSupport::TestCase
     fixture = GitFixture.new
     fixture.branch("work")
     fixture.write("#{TEMPLATES}/create_things.rb.tt", "class CreateThings; end\n")
-    fixture.write("changelog.d/work.md",
-"---\nlevel: patch\noverrides:\n  migrations: not a table\n---\n### Fixed\n- x\n")
+    text = "---\nlevel: patch\noverrides:\n  migrations: not a table\n---\n### Fixed\n- x\n"
+    fixture.write("changelog.d/work.md", text)
     fixture.commit("Override")
 
     assert_predicate Semver::Check.between(base: "main", head: "work", dir: fixture.dir).verdict, :passed?

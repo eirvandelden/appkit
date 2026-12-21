@@ -8,9 +8,8 @@ class GenericFilesTest < ActiveSupport::TestCase
   SHARED = %w[README.md Gemfile.lock CHANGELOG.md].freeze
 
   def generic_files
-    Dir.glob("{script/semver.rb,script/semver/**/*,test/semver/**/*}", base: ROOT).select { |path|
- File.file?(File.join(ROOT, path)) } -
-      PER_REPOSITORY
+    paths = Dir.glob("{script/semver.rb,script/semver/**/*,test/semver/**/*}", base: ROOT)
+    paths.select { |path| File.file?(File.join(ROOT, path)) } - PER_REPOSITORY
   end
 
   def test_generic_files_name_no_stamped_path_and_no_appkit

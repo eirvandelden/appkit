@@ -120,10 +120,10 @@ module Semver
 
       owner = current[:name]
       case line
-      when /\Adef\s+self\.(\S+?):\s*(.*)\z/ then member(current, facts, "#{owner}.#{Regexp.last_match(1)}",
-Regexp.last_match(2).to_s)
-      when /\Adef\s+(\S+?):\s*(.*)\z/ then member(current, facts, "#{owner}##{Regexp.last_match(1)}",
-Regexp.last_match(2).to_s)
+      when /\Adef\s+self\.(\S+?):\s*(.*)\z/
+        member(current, facts, "#{owner}.#{Regexp.last_match(1)}", Regexp.last_match(2).to_s)
+      when /\Adef\s+(\S+?):\s*(.*)\z/
+        member(current, facts, "#{owner}##{Regexp.last_match(1)}", Regexp.last_match(2).to_s)
       when /\Aattr_\w+\s+(\w+):\s*(.*)\z/ then facts["#{owner}##{Regexp.last_match(1)}"] = line
       when /\A([A-Z]\w*):\s*(.*)\z/ then facts["#{owner}::#{Regexp.last_match(1)}"] = Regexp.last_match(2).to_s
       end
@@ -180,8 +180,8 @@ Regexp.last_match(2).to_s)
     # comment is no option. The key is the first argument as written, whitespace collapsed, plus the under: option.
     #: (String) -> Hash[String, String]
     def self.importmap_pins(text)
-      statements = importmap_statements(text).filter_map { |code|
- code.match(/\Apin(?:_all_from)?\s+(.+)\z/m)&.captures&.first }
+      pin = /\Apin(?:_all_from)?\s+(.+)\z/m
+      statements = importmap_statements(text).filter_map { |code| code.match(pin)&.captures&.first }
       statements.to_h do |arguments|
         name, options = importmap_split(arguments)
         [ importmap_key(name, options), importmap_target(options) ]

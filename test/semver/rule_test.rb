@@ -32,8 +32,8 @@ class RuleTest < ActiveSupport::TestCase
       seen << [ key, value ]
       Semver::Level::MAJOR
     end
-    findings = rule(added: callable).findings(path: "config/importmap.rb", before: "",
-after: "pin \"a\", to: \"a.js\"\n")
+    after = "pin \"a\", to: \"a.js\"\n"
+    findings = rule(added: callable).findings(path: "config/importmap.rb", before: "", after: after)
 
     assert_equal [ [ "a", "a.js" ] ], seen
     assert_equal "major", findings.first.level.to_s
@@ -41,8 +41,8 @@ after: "pin \"a\", to: \"a.js\"\n")
 
   def test_an_unparsed_fact_is_major_whatever_the_levels
     parser = ->(_text) { { "unparsed:line" => "" } }
-    unparsed = Semver::Rule.new(id: "u", glob: "*", parser: parser, added: Semver::Level::PATCH, removed: nil,
-changed: nil)
+    unparsed = Semver::Rule.new(id: "u", glob: "*", parser: parser,
+                                added: Semver::Level::PATCH, removed: nil, changed: nil)
 
     assert_equal %w[major], unparsed.findings(path: "x", before: nil, after: "x").map { |f| f.level.to_s }
   end

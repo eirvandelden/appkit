@@ -86,8 +86,8 @@ class FragmentTest < ActiveSupport::TestCase
   def test_upgrading_line_before_the_first_numbered_step_is_refused
     text = "---\nlevel: major\n---\n### Upgrading\n- Note first\n1. Run x\n"
 
-    assert_match(/starts with a numbered step/, assert_raises(ArgumentError) {
- Semver::Fragment.validate!(text) }.message)
+    error = assert_raises(ArgumentError) { Semver::Fragment.validate!(text) }
+    assert_match(/starts with a numbered step/, error.message)
   end
 
   def test_pending_refuses_a_file_that_is_not_markdown

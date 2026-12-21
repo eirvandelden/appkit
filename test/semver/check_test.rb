@@ -208,8 +208,8 @@ class CheckTest < ActiveSupport::TestCase
 
   def test_override_in_the_fragment_passes
     @fixture.write(TEMPLATE, "class CreateThings; end\n")
-    @fixture.write("changelog.d/work.md",
-"---\nlevel: patch\noverrides:\n  surface: not a surface\n---\n### Fixed\n- x\n")
+    text = "---\nlevel: patch\noverrides:\n  surface: not a surface\n---\n### Fixed\n- x\n"
+    @fixture.write("changelog.d/work.md", text)
     @fixture.commit("Override")
 
     assert_predicate check.verdict, :passed?
