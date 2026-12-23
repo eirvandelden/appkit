@@ -30,10 +30,17 @@ module Semver
     #: (String) -> Array[Fragment]
     def self.pending(dir)
       files = Dir.glob(File.join(dir, "**", "*"), File::FNM_DOTMATCH).select { |file| File.file?(file) }
-      files = files.reject { |file| file == File.join(dir, "README.md") || ignored?(file) }
+      files = files.select { |file| fragment_file?(file, dir) }
       files.each { |file| refuse_nested!(file, dir) }
       files.each { |file| refuse_unless_markdown!(file, dir) }
       files.map { |file| validate!(File.read(file), path: file) }
+    end
+
+    # Whether the release and the PR check read a file in dir as a fragment. README.md is not one, and neither is a
+    # dot-prefixed file that is not Markdown, such as .gitkeep or .DS_Store.
+    #: (String, String) -> bool
+    def self.fragment_file?(file, dir)
+      file != File.join(dir, "README.md") && (file.end_with?(".md") || !File.basename(file).start_with?("."))
     end
 
     # Used by the release and by the PR check.
@@ -92,12 +99,6 @@ module Semver
       Level.parse(meta["level"].to_s)
     end
 
-    # A dot-prefixed file that is not Markdown, such as .gitkeep or .DS_Store.
-    #: (String) -> bool
-    def self.ignored?(file)
-      File.basename(file).start_with?(".") && !file.end_with?(".md")
-    end
-
     #: (String) -> Hash[String, Array[String]]
     def self.parse_sections(body)
       sections = {} #: Hash[String, Array[String]]
@@ -120,7 +121,7 @@ module Semver
       sections
     end
 
-    private_class_method :named, :build, :split, :front_matter, :level_from, :ignored?, :parse_sections
+    private_class_method :named, :build, :split, :front_matter, :level_from, :parse_sections
 
     # The lines of one section; empty when the fragment has none.
     #: (String) -> Array[String]

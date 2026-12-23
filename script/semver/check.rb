@@ -57,10 +57,8 @@ module Semver
       paths.each { |path| Fragment.refuse_unless_markdown!(path, DIR) }
     end
 
-    # README.md and a dot-prefixed file that is not Markdown (such as .gitkeep) are no fragments.
     def fragment_path?(path)
-      name = File.basename(path)
-      path != "#{DIR}/README.md" && (path.end_with?(".md") || !name.start_with?("."))
+      Fragment.fragment_file?(path, DIR)
     end
 
     def snapshot

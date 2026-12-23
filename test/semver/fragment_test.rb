@@ -114,6 +114,15 @@ class FragmentTest < ActiveSupport::TestCase
     assert_match(%r{\Achangelog\.d/a\.md: }, error.message)
   end
 
+  def test_fragment_file_skips_the_readme_and_dot_files_that_are_not_markdown
+    assert Semver::Fragment.fragment_file?("changelog.d/work.md", "changelog.d")
+    assert Semver::Fragment.fragment_file?("changelog.d/notes.txt", "changelog.d")
+    assert Semver::Fragment.fragment_file?("changelog.d/.hidden.md", "changelog.d")
+    assert_not Semver::Fragment.fragment_file?("changelog.d/README.md", "changelog.d")
+    assert_not Semver::Fragment.fragment_file?("changelog.d/.gitkeep", "changelog.d")
+    assert_not Semver::Fragment.fragment_file?("changelog.d/.DS_Store", "changelog.d")
+  end
+
   def test_level_in_reads_the_level_of_a_fragment_that_parse_refuses
     text = "---\nlevel: minor\n---\n### Fixed\n- a\n\n### Fixed\n- b\n"
 
