@@ -2,6 +2,12 @@
 
 **Note:** appkit follows semver. Each release has a section here, newest first, headed `## X.Y.Z - YYYY-MM-DD`, and a git tag `X.Y.Z`. Pin `tag: "X.Y.Z"` in your Gemfile. A release workflow writes the sections from the fragments in `changelog.d/`. Do not edit them by hand.
 
+## 7.0.2 - 2026-12-24
+
+### Changed
+- The release tooling in `script/semver/` refuses to run outside GitHub Actions and stops a release whose version file lost its version line.
+- A malformed fragment fails the PR check with its path, not a stack trace.
+
 ## 7.0.1 - 2026-12-21
 
 ### Fixed
