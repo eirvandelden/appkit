@@ -6,3 +6,11 @@ target :appkit do
   check "app"
   check "lib"
 end
+
+# The release tooling in script/ (standard library only), checked against its inline #: signatures.
+target :semver do
+  library "date", "digest", "open3", "yaml"
+
+  check "script/semver.rb", inline: true
+  check "script/semver", inline: true
+end

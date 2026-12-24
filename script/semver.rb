@@ -6,7 +6,5 @@ require "yaml"
 module Semver
 end
 
-%w[
-  level version fragment repository release stamp
-  parsers finding findings rule rules surface_change check
-].each { |name| require_relative "semver/#{name}" }
+# The release half. check.rb loads the surface half itself.
+%w[level version fragment repository stamp stamper release].each { |name| require_relative "semver/#{name}" }

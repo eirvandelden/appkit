@@ -1,3 +1,4 @@
+---
 name: Release
 
 # Cuts the next semver release from the pending changelog.d fragments.

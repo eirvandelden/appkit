@@ -2,6 +2,7 @@
 # Usage: script/semver/bin/surface --base <ref> --head <ref>
 require "optparse"
 require_relative "../../semver"
+require_relative "../check"
 
 options = {}
 OptionParser.new do |parser|

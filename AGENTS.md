@@ -56,9 +56,11 @@ level: minor
 
 Sections are `### Added`, `### Changed`, `### Fixed` and `### Upgrading`. Leave out an empty section. Pick the level like this:
 
-- `level: major`: apps must act, or the change breaks an app. Only a major fragment may have `### Upgrading`.
+- `level: major`: apps must act, or the change breaks an app. Only a major fragment may have `### Upgrading`, and a major fragment needs at least one numbered `### Upgrading` step.
 - `level: minor`: an opt-in feature. Apps that do nothing keep working.
 - `level: patch`: a bug fix, a security fix, or a change with no app-facing effect.
+
+A fragment needs at least one section, and no section repeats. Every `### Upgrading` line after the first is a numbered step or a continuation indented by at least two spaces. A file in `changelog.d` that is not `README.md` and does not end in `.md` stops the release and fails the PR check; a name that starts with a dot is ignored. `script/semver/bin/release` runs only in GitHub Actions (`GITHUB_ACTIONS=true`), because it resets and cleans the checkout it runs in. A release stops, before it pushes anything, when a file in `Semver::Stamp::LINES` lacks its version line.
 
 The `Changelog check` workflow (`script/semver/bin/surface --base <ref> --head HEAD`) fails a PR when its diff touches the public surface and the declared level is below the floor it detects. A PR with no fragment counts as patch. The detection is a heuristic, so it cannot see a changed default, a changed behaviour with the same signature or a removed view or partial: judge those yourself. Silence a false positive with `overrides:` in the front matter, a rule id and a reason, for example `overrides: {config: "the option is optional"}`. The rule ids are in `script/semver/rules.rb`.
 

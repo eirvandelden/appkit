@@ -29,4 +29,8 @@ class VersionTest < ActiveSupport::TestCase
   def test_orders_numerically
     assert_operator version("1.10.0"), :>, version("1.9.9")
   end
+
+  def test_a_major_bump_of_a_zero_version_gives_one_zero_zero
+    assert_equal "1.0.0", version("0.4.2").bump(Semver::Level::MAJOR).to_s
+  end
 end

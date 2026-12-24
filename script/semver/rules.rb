@@ -1,5 +1,5 @@
 module Semver
-  # The repo-specific rule list: the public surface of appkit, as CLAUDE.md "Upgrade instructions" lists it.
+  # The repo-specific rule list: the public surface of appkit, as AGENTS.md `## Releases and versions` lists it.
   module Rules
     TEMPLATES = "lib/generators/appkit/install/templates" #: String
 
@@ -11,7 +11,7 @@ module Semver
       key.start_with?("input:") && value == "optional" ? Level::MINOR : Level::MAJOR
     end #: Proc
 
-    #: (String, String, Proc, Level?, Level?, Level?) -> Rule
+    #: (String, String, Proc, untyped, untyped, untyped) -> Rule
     def self.build(id, glob, parser, added, removed, changed)
       Rule.new(id: id, glob: glob, parser: parser, added: added, removed: removed, changed: changed)
     end

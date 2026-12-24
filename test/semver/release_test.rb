@@ -4,8 +4,7 @@ class ReleaseTest < ActiveSupport::TestCase
   def setup
     @fixture = GitFixture.new
     @runner = FakeRunner.new(@fixture.dir)
-    @fixture.write("CHANGELOG.md", "# Changelog\n\n## 1.0.0 - 2026-01-01\n\n### Fixed\n- Old.\n")
-    @fixture.write("lib/appkit/version.rb", "module Appkit\n  VERSION = \"1.0.0\"\nend\n")
+    @fixture.write_version("1.0.0", changelog: "# Changelog\n\n## 1.0.0 - 2026-01-01\n\n### Fixed\n- Old.\n")
     @fixture.commit("Baseline")
     @fixture.tag("1.0.0")
     @fixture.push
@@ -47,8 +46,7 @@ class ReleaseTest < ActiveSupport::TestCase
   def test_highest_level_wins_in_either_order
     [ %w[major patch], %w[patch major] ].each_with_index do |order, index|
       fixture = GitFixture.new
-      fixture.write("CHANGELOG.md", "# Changelog\n")
-      fixture.write("lib/appkit/version.rb", "module Appkit\n  VERSION = \"1.0.0\"\nend\n")
+      fixture.write_version("1.0.0")
       fixture.commit("Baseline")
       fixture.tag("1.0.0")
       order.each { |level| merge_into(fixture, "#{level}#{index}", level) }
@@ -98,6 +96,13 @@ class ReleaseTest < ActiveSupport::TestCase
     assert_includes @fixture.read("CHANGELOG.md"), "### Upgrading\n1. Run zeta.\n2. Run alpha."
   end
 
+  def test_cut_returns_the_published_version_then_nil
+    merge_fragment("shiny", "minor")
+
+    assert_equal "1.1.0", cut.to_s
+    assert_nil cut
+  end
+
   def test_not_due_when_head_is_the_last_release
     assert_not_predicate release, :due?
   end
@@ -105,7 +110,9 @@ class ReleaseTest < ActiveSupport::TestCase
   def test_release_builds_in_plain_ruby_without_active_support
     merge_fragment("shiny", "minor")
     code = "require 'semver'; r = Semver::Release.pending(repository: Semver::Repository.new); puts r.version"
-    out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.expand_path("../../script", __dir__), "-e", code,
+    env = ENV.to_h.select { |name, _| name.start_with?("BUNDLE_") }.transform_values { nil }.merge("RUBYOPT" => nil)
+    script = File.expand_path("../../script", __dir__)
+    out, err, status = Open3.capture3(env, RbConfig.ruby, "--disable-gems", "-I", script, "-e", code,
                                       chdir: @fixture.dir)
 
     assert_predicate status, :success?, err

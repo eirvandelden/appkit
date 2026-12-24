@@ -6,6 +6,7 @@ class AgentRulesTest < ActiveSupport::TestCase
 
     assert_includes text, "changelog.d/<branch-slug>.md"
     %w[major minor patch].each { |level| assert_match(/`level: #{level}`/, text) }
-    assert_match(/never edit `lib\/appkit\/version\.rb`/i, text)
+    assert_match(/never edit `#{Regexp.escape(Semver::Stamp::CHANGELOG)}`/i, text)
+    Semver::Stamp::LINES.each_key { |path| assert_includes text, "`#{path}`" }
   end
 end
